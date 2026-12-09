@@ -165,7 +165,22 @@
     const t = el('div', 'wp-tile', parent), size = o.size || 200;
     Object.assign(t.style, { left: (o.x - size / 2) + 'px', top: (o.y - size / 2) + 'px', width: size + 'px', height: size + 'px', fontSize: (size * .42) + 'px', padding: (size * .07) + 'px' });
     const face = el('div', 'wp-tile-face', t);
-    if (o.img) { const i = el('img', '', face); i.src = o.img; i.alt = o.name || '' }
+    // a full app icon (square, opaque corners) fills the tile; a logo mark (transparent or wide) sits
+    // inside it with room around it, on dark glass. o.fit = 'cover' | 'contain' forces one.
+    if (o.img) {
+      const i = el('img', '', face); i.alt = o.name || '';
+      const fit = f => face.classList.toggle('mark', f === 'contain');
+      fit(o.fit || 'contain');
+      if (!o.fit) i.onload = () => {
+        try {
+          const r = i.naturalWidth / i.naturalHeight, c = document.createElement('canvas'); c.width = c.height = 8;
+          const x = c.getContext('2d'); x.drawImage(i, 0, 0, 8, 8);
+          const a = [[1, 1], [6, 1], [1, 6], [6, 6]].map(([u, v]) => x.getImageData(u, v, 1, 1).data[3]);
+          fit(r > .9 && r < 1.1 && Math.min(...a) > 200 ? 'cover' : 'contain');
+        } catch (e) { fit('contain') }
+      };
+      i.src = o.img;
+    }
     else el('span', 'wp-tile-l', face, String(o.name || '?').trim().charAt(0).toUpperCase());
     if (o.num != null) el('b', 'wp-tile-n', t, String(o.num));
     return t;
@@ -250,6 +265,8 @@
 .wp-tile{position:absolute;border-radius:24%;box-sizing:border-box;background:linear-gradient(150deg,rgba(255,255,255,.34),rgba(255,255,255,.06) 45%,rgba(255,255,255,.14));box-shadow:inset 0 1.5px 0 rgba(255,255,255,.55),inset 0 -10px 24px rgba(0,0,0,.25),0 30px 60px rgba(0,0,0,.45);backdrop-filter:blur(calc(10px * var(--blur)))}
 .wp-tile-face{width:100%;height:100%;border-radius:20%;overflow:hidden;display:grid;place-items:center;background:linear-gradient(160deg,color-mix(in srgb,var(--accent) 85%,#fff 15%),color-mix(in srgb,var(--accent) 70%,#000 30%))}
 .wp-tile-face img{width:100%;height:100%;object-fit:cover}
+.wp-tile-face.mark{background:linear-gradient(160deg,#2a2420,#120f0d)}
+.wp-tile-face.mark img{width:72%;height:72%;object-fit:contain}
 .wp-tile-l{font:700 1em/1 var(--sans);color:#fff}
 .wp-tile-n{position:absolute;left:-6%;top:-6%;min-width:30%;height:30%;border-radius:999px;background:#fff;color:var(--ink);font:700 .34em/1 var(--sans);display:grid;place-items:center;box-shadow:0 6px 14px rgba(0,0,0,.35)}
 .wp-cutout{position:absolute;filter:drop-shadow(0 30px 40px rgba(0,0,0,.45))}

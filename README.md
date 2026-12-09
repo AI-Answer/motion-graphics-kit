@@ -99,7 +99,7 @@ return S.run(end);
 | `veil(plate, {region, edge, blur, darken, at, dur, out})` | Blurs and darkens part of the footage. `region`: full, left, right, top, bottom. `edge`: % of the frame from that side. |
 | `toCard(plate, {x, y, w, h, at, dur, r})` | Shrinks the footage into a framed card with a glow border. |
 | `push(plate, at, to, dur)` | Slow push into the footage. |
-| `tile(layer, {x, y, size, img, name, num})` | A glass logo tile centred on x, y. No image: the first letter of the name. `num` adds a number badge. |
+| `tile(layer, {x, y, size, img, name, num, fit})` | A glass logo tile centred on x, y. A square app icon with opaque corners fills the tile. A logo mark (transparent or wide) sits inside it on dark glass. `fit: 'cover'` or `'contain'` forces one. No image: the first letter of the name. `num` adds a number badge. |
 | `cutout(layer, {x, y, h, img, flip})` | A person or object cutout (PNG with alpha). |
 | `win(layer, {x, y, w, h, img})` | A screenshot in a glass window. No image: a plain window. |
 | `bars(layer, rows, {x, y, w, at})` | Bars that grow, the largest value fills w. Rows: `{name, value, img, label, hi}`. Returns the end time. |
