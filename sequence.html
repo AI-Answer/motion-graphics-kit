@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sequence preview</title>
+<meta name="claude:search" content="Plays your clip with the warm paper graphics on top, synced to your words, with sound; lists each graphic, why it is there and the words it lands on.">
+<link rel="stylesheet" href="kit.css">
+<style>
+:root{--bg:#0f0d0c;--panel:#181513;--line:#2a2521;--mute:#8d847c;--txt:#efe9e3;--acc:#d97757}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.45 "DM Sans",system-ui,sans-serif}
+header{display:flex;align-items:baseline;gap:14px;padding:14px 22px;border-bottom:1px solid var(--line)}
+header h1{margin:0;font:600 16px/1.2 inherit}
+header .f{color:var(--mute)}
+#problems{margin:0 22px;padding:0;list-style:none;color:#f0b45a}
+#problems li{padding:8px 0 0}
+main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:18px;padding:18px 22px}
+#box{position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:10px;overflow:hidden}
+#v,#o{position:absolute;left:0;top:0}
+#v{width:100%;height:100%}
+#o{transform:scale(var(--s,.5))}
+#o.off{visibility:hidden}
+.bar{display:flex;align-items:center;gap:12px;margin-top:12px}
+button{background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer}
+button:hover{border-color:var(--mute)}
+#time{font-variant-numeric:tabular-nums;color:var(--mute);min-width:110px}
+#track{position:relative;flex:1;height:34px;background:var(--panel);border:1px solid var(--line);border-radius:8px;cursor:pointer}
+#track .blk{position:absolute;top:5px;bottom:5px;border-radius:5px;background:color-mix(in srgb,var(--acc) 35%,transparent);border:1px solid var(--acc);font-size:11px;padding:2px 6px;overflow:hidden;white-space:nowrap}
+#track .blk.on{background:color-mix(in srgb,var(--acc) 60%,transparent)}
+#head{position:absolute;top:-3px;bottom:-3px;width:2px;background:#fff;pointer-events:none}
+#words{margin-top:14px;padding:14px 16px;background:var(--panel);border:1px solid var(--line);border-radius:10px;line-height:2.1;font-size:16px}
+#words span{padding:2px 3px;border-radius:4px;cursor:pointer;position:relative}
+#words span.in{background:#241f1b}
+#words span.anchor{box-shadow:inset 0 -2px 0 var(--acc)}
+#words span.anchor::after{content:attr(data-k);position:absolute;left:3px;top:-15px;font:600 10px/1 "JetBrains Mono",monospace;color:var(--acc);white-space:nowrap}
+#words span.now{background:var(--acc);color:#fff}
+aside{display:flex;flex-direction:column;gap:10px;max-height:calc(100vh - 110px);overflow:auto}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;cursor:pointer}
+.card.on{border-color:var(--acc)}
+.card .top{display:flex;gap:8px;align-items:baseline}
+.card .n{font:600 12px/1 "JetBrains Mono",monospace;color:var(--mute)}
+.card .ty{font-weight:600}
+.card .tm{margin-left:auto;color:var(--mute);font-variant-numeric:tabular-nums;font-size:12px}
+.card .why{margin:6px 0 0;color:#cfc6be}
+.card .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.card .chips span{font:500 11px/1 "JetBrains Mono",monospace;padding:5px 7px;border-radius:6px;background:#241f1b;color:var(--mute)}
+.card .chips b{color:var(--acc);font-weight:600}
+.empty{color:var(--mute);padding:30px;text-align:center}
+</style>
+</head>
+<body>
+<header><h1 id="name">Sequence</h1><span class="f">Space plays and pauses. Click a graphic, a word or the track to jump. Reload after editing the sequence file.</span></header>
+<ul id="problems"></ul>
+<main>
+  <section>
+    <div id="box"><video id="v" playsinline preload="auto"></video><div class="wp-stage off" id="o"></div></div>
+    <div class="bar"><button id="play">Play</button><span id="time">0:00.0</span><div id="track"><div id="head"></div></div></div>
+    <div id="words"></div>
+  </section>
+  <aside id="list"></aside>
+</main>
+<div class="wp-stage" id="probe" style="visibility:hidden"></div>
+<script src="tokens.js"></script>
+<script src="kit.js"></script>
+<script src="scene.js"></script>
+<script src="components/core.js"></script>
+<script src="components/captions.js"></script>
+<script src="components/cards.js"></script>
+<script src="components/frames.js"></script>
+<script src="components/camera.js"></script>
+<script src="components/scenes.js"></script>
+<script src="seqlib.js"></script>
+<script>
+(async () => {
+  const $ = id => document.getElementById(id), v = $('v'), o = $('o'), box = $('box'), track = $('track');
+  const fmt = ms => { const s = Math.max(0, ms) / 1000; return `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}` };
+  const problem = m => { const li = document.createElement('li'); li.textContent = m; $('problems').appendChild(li) };
+  let seq;
+  try { seq = await (await fetch('/_seq.json', { cache: 'no-store' })).json() } catch (e) { problem('Open this page through: node preview.mjs my-clip.sequence.json'); return }
+  if (seq.error) { problem('The sequence file could not be read: ' + seq.error); return }
+  $('name').textContent = seq.name;
+  if (seq.videoMissing) problem(`Clip not found: ${seq.videoMissing}`);
+  if (seq.wordsMissing) problem(`Words not found: ${seq.wordsMissing}. Run: node transcribe.mjs <your clip>`);
+  const words = seq.words || [];
+  const { beats, problems } = WPSEQ.resolve(seq, words);
+  problems.forEach(problem);
+  WP.load(); WP.applyTokens();
+  await WP.fontsReady();
+  if (seq.video) v.src = seq.video;
+  // each graphic: its own length (with exit) from a render on a hidden stage
+  const probe = $('probe');
+  for (const b of beats) {
+    b.beat.footage = seq.video || undefined;
+    const c = WP.reg.find(x => x.id === b.beat.type);
+    if (!c) { problem(`Graphic ${b.i + 1}: no component "${b.beat.type}"`); b.bad = true; continue }
+    b.comp = c;
+    try { const r = WP.render(probe, b.beat, { transparent: c.over === 'footage' }); b.len = r.end; b.endAbs = b.start + r.end } catch (e) { problem(`Graphic ${b.i + 1}: ${e.message}`); b.bad = true }
+  }
+  probe.remove();
+  const ok = beats.filter(b => !b.bad);
+  const dur = () => (v.duration || 0) * 1000 || Math.max(1, ...ok.map(b => b.endAbs), words.at(-1)?.end || 1);
+
+  // side list: what each graphic is, why it is there, and the words it lands on
+  const list = $('list');
+  if (!ok.length) list.innerHTML = '<div class="empty">No graphics yet. Add beats to the sequence file.</div>';
+  ok.forEach(b => {
+    const el = document.createElement('div'); el.className = 'card'; b.card = el;
+    const chips = Object.entries(b.anchors).map(([k, t]) => { const w = words.find(x => x.start === t); return `<span><b>${k}</b> on “${(w ? w.w : fmt(t)).replace(/[<>&]/g, '')}” ${fmt(t)}</span>` }).join('');
+    el.innerHTML = `<div class="top"><span class="n">${b.i + 1}</span><span class="ty"></span><span class="tm">${fmt(b.start)} – ${fmt(b.endAbs)}</span></div><p class="why"></p><div class="chips">${chips}</div>`;
+    el.querySelector('.ty').textContent = `${b.comp.name} · ${b.comp.id}`;
+    el.querySelector('.why').textContent = b.why || '(no reason given)';
+    el.onclick = () => jump(b.start);
+    list.appendChild(el);
+  });
+  // transcript: words that a moment lands on are underlined and labelled
+  const anchorAt = new Map(); ok.forEach(b => Object.entries(b.anchors).forEach(([k, t]) => anchorAt.set(t, `${b.i + 1}·${k}`)));
+  const wEls = words.map(w => {
+    const s = document.createElement('span'); s.textContent = w.w;
+    if (anchorAt.has(w.start)) { s.classList.add('anchor'); s.dataset.k = anchorAt.get(w.start) }
+    s.onclick = () => jump(w.start - 300);
+    $('words').append(s, ' ');
+    return s;
+  });
+  if (!words.length) $('words').innerHTML = '<span class="f">No words yet.</span>';
+  // track blocks
+  const drawTrack = () => {
+    track.querySelectorAll('.blk').forEach(e => e.remove());
+    const D = dur();
+    ok.forEach(b => { const e = document.createElement('div'); e.className = 'blk'; e.style.left = (100 * b.start / D) + '%'; e.style.width = (100 * (b.endAbs - b.start) / D) + '%'; e.textContent = b.comp.id; b.blk = e; track.appendChild(e) });
+  };
+  drawTrack(); v.addEventListener('loadedmetadata', drawTrack);
+  track.onclick = e => { const r = track.getBoundingClientRect(); jump((e.clientX - r.left) / r.width * dur()) };
+
+  const fit = () => o.style.setProperty('--s', box.clientWidth / 1920);
+  fit(); addEventListener('resize', fit);
+
+  // the graphic on screen follows the clip's clock exactly
+  let cur = null, wasPlaying = false;
+  const enter = (b, t) => {
+    cur = b;
+    ok.forEach(x => { x.card.classList.toggle('on', x === b); x.blk && x.blk.classList.toggle('on', x === b) });
+    if (!b) { o.classList.add('off'); o.getAnimations({ subtree: true }).forEach(a => a.cancel()); o.textContent = ''; o.anims = []; return }
+    const r = WP.render(o, b.beat, { transparent: b.comp.over === 'footage' });
+    o.anims.forEach(a => a.pause());
+    o.classList.remove('off');
+    b.cues = r.cues;
+    if (!v.paused) sounds(b, t);
+    b.card.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  };
+  // the sounds still ahead in this graphic, from time t of the clip
+  const sounds = (b, t) => { const local = t - b.start; WP.playCues(b.cues.filter(c => c.at >= local - 40).map(c => ({ kind: c.kind, at: c.at - local })), 1) };
+  const jump = ms => { v.currentTime = Math.max(0, ms) / 1000; cur = undefined };
+  const tick = () => {
+    const t = v.currentTime * 1000;
+    const b = ok.find(x => t >= x.start && t < x.endAbs) || null;
+    if (b !== cur) enter(b, t);
+    else if (cur && !v.paused && !wasPlaying) sounds(cur, t);   // play pressed inside a graphic
+    wasPlaying = !v.paused;
+    if (cur) {
+      const local = t - cur.start;
+      o.anims.forEach(a => { a.currentTime = local * a.playbackRate });
+      o.querySelectorAll('video').forEach(pv => {
+        const want = ((+pv.dataset.start || 0) + local) / 1000;
+        if (v.paused) { if (!pv.paused) pv.pause(); if (Math.abs(pv.currentTime - want) > .04) pv.currentTime = want }
+        else { if (pv.paused) pv.play().catch(() => {}); if (Math.abs(pv.currentTime - want) > .12) pv.currentTime = want }
+      });
+    }
+    $('time').textContent = `${fmt(t)} / ${fmt(dur())}`;
+    $('head').style.left = (100 * t / dur()) + '%';
+    let wi = -1; for (let i = 0; i < words.length; i++) if (words[i].start <= t) wi = i; else break;
+    wEls.forEach((e, i) => { e.classList.toggle('now', i === wi && t < words[i].end + 150); e.classList.toggle('in', !!cur && words[i].start >= cur.start && words[i].start < cur.endAbs) });
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+  const toggle = () => { if (v.paused) { v.play(); $('play').textContent = 'Pause' } else { v.pause(); $('play').textContent = 'Play' } };
+  $('play').onclick = toggle;
+  addEventListener('keydown', e => { if (e.code === 'Space' && e.target === document.body) { e.preventDefault(); toggle() } });
+  v.addEventListener('ended', () => $('play').textContent = 'Play');
+  window.SEQ = { beats: ok, words, jump };
+})();
+</script>
+</body>
+</html>

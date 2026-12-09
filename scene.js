@@ -56,6 +56,20 @@
       // camera move starting at `at` ms, lasting dur ms, to the partial state st
       move(at, st, dur = T.camDur, ease = CAM_E) { moves.push({ at, dur, st, ease }); return S },
       run(end) {
+        // exit: at beat.out (ms) or the natural end, the camera returns to where it started, graphics
+        // shrink and fade, veils clear and framed footage grows back to full frame. beat.exit=false skips it.
+        const b = H.beat || {};
+        if (b.exit !== false) {
+          const ex = Math.max(400, +b.out || end), XD = 450;
+          S.move(ex, Object.assign({}, state), XD, CAM_E);
+          for (const { L } of layers) if (!L.querySelector('.wp-plate, .wp-world'))
+            A(L, [{ opacity: 1, scale: '1' }, { opacity: 0, scale: '.96' }], 220, ex, WP.EI, 'forwards');
+          root.querySelectorAll('.wp-cardframe').forEach(f => A(f, [{ opacity: 1 }, { opacity: 0 }], 150, ex, 'ease-in', 'forwards'));
+          root.querySelectorAll('.wp-veil').forEach(v => A(v, [{ backdropFilter: 'blur(0px)', background: 'rgba(0,0,0,0)' }], 380, ex + 60, 'ease-in-out', 'forwards'));
+          root.querySelectorAll('.wp-plate').forEach(e => { if (e._card) A(e, [{ transform: e._card.tf, clipPath: e._card.clip }, { transform: 'none', clipPath: 'inset(0px 0px 0px 0px round 0px)' }], XD, ex, CAM_E, 'forwards') });
+          H.sfx('swish', ex);
+          end = ex + XD;
+        }
         moves.sort((a, b) => a.at - b.at);
         // timeline of camera states: hold, move, hold, move...
         const keys = [{ t: 0, s: Object.assign({}, state), ease: 'linear' }];
@@ -107,7 +121,7 @@
     return { footage: pick(b.footage, m.footage), matte: pick(b.matte, m.matte) };
   };
   const mediaEl = (parent, f, cls) => {
-    if (f && f.kind === 'video') { const v = el('video', cls, parent); v.src = f.url; v.muted = true; v.playsInline = true; v.loop = true; v.preload = 'auto'; return v }
+    if (f && f.kind === 'video') { const v = el('video', cls, parent); v.src = f.url; v.muted = true; v.playsInline = true; v.loop = true; v.preload = 'auto'; v.dataset.start = +(H.beat || {}).footStart || 0; return v }
     if (f) { const i = el('img', cls, parent); i.src = f.url; i.alt = ''; return i }
     return null;
   };
@@ -149,7 +163,9 @@
     const tx = x - l * sc, ty = y;
     p.parts.forEach(e => {
       e.style.transformOrigin = '0 0';
-      A(e, [{ transform: 'none', clipPath: 'inset(0px 0px 0px 0px round 0px)' }, { transform: `translate(${tx}px,${ty}px) scale(${sc})`, clipPath: `inset(0px ${rr}px 0px ${l}px round ${rad}px)` }], dur, at, WP.E);
+      const tf = `translate(${tx}px,${ty}px) scale(${sc})`, clip = `inset(0px ${rr}px 0px ${l}px round ${rad}px)`;
+      e._card = { tf, clip };
+      A(e, [{ transform: 'none', clipPath: 'inset(0px 0px 0px 0px round 0px)' }, { transform: tf, clipPath: clip }], dur, at, WP.E);
     });
     const fr = el('div', 'wp-cardframe', p.wrap.parentNode);
     Object.assign(fr.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: hh + 'px', borderRadius: (o.r ?? 18) + 'px' });
@@ -248,7 +264,10 @@
   // parse "a | b | c" lines into arrays
   const rows = (text, n) => String(text || '').split('\n').map(s => s.trim()).filter(Boolean).map(l => { const p = l.split('|').map(s => s.trim()); while (p.length < n) p.push(''); return p });
 
-  Object.assign(H, { world, scene, plate, veil, toCard, push, tile, cutout, win, bars, ring, flyIn, wordsIn, float, rows, CAM_E });
+  // when a named moment happens: beat.sync[key] (ms from the beat start, usually the start of a spoken word) or the default
+  const at = (key, def) => { const s = (H.beat || {}).sync; return s && s[key] != null && isFinite(+s[key]) ? +s[key] : def };
+
+  Object.assign(H, { at, world, scene, plate, veil, toCard, push, tile, cutout, win, bars, ring, flyIn, wordsIn, float, rows, CAM_E });
 
   const css = document.createElement('style');
   css.textContent = `

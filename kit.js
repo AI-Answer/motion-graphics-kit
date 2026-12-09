@@ -227,9 +227,27 @@
 
 
   /* ---------- sound cues ----------
-     Components call h.sfx(kind, atMs). Cues are kept on the stage (stage.cues) so a real edit can place
-     library sounds at those times; the board plays synthesized stand-ins when sound is on. */
-  const SFX = ['pop', 'whoosh', 'click', 'paper', 'ding', 'type', 'thud', 'glitch'];
+     Components call h.sfx(kind, atMs). Each kind maps to one real sound file in sfx/ and a level (SOUNDS).
+     The board and the preview play them; export.mjs mixes them into the exported file. A kind with no
+     file (paper) falls back to a synthesized stand-in. Same kind twice within 120 ms plays once. */
+  const SFX = ['pop', 'whoosh', 'swish', 'click', 'paper', 'ding', 'type', 'thud', 'glitch', 'sparkle', 'riser', 'chime'];
+  const SOUNDS = {
+    pop: ['pop.mp3', .45], whoosh: ['whoosh-short.mp3', .55], swish: ['whoosh-short.mp3', .28], click: ['click.mp3', .6],
+    ding: ['notification.mp3', .4], type: ['typing.mp3', .35], thud: ['impact-bass-1.mp3', .7], glitch: ['glitch-1.mp3', .35],
+    sparkle: ['sparkle.mp3', .4], riser: ['riser.mp3', .4], chime: ['chime.mp3', .4]
+  };
+  const KIT = (document.currentScript && document.currentScript.src || location.href).replace(/[^/]*$/, '');
+  const dedupe = cues => { const last = {}; return [...cues].sort((a, b) => a.at - b.at).filter(c => { const ok = !(c.kind in last) || c.at - last[c.kind] >= 120; if (ok) last[c.kind] = c.at; return ok }) };
+  const BUF = {};
+  const loadSound = kind => {
+    const f = SOUNDS[kind]; if (!f || !AC) return Promise.resolve(null);
+    return BUF[f[0]] || (BUF[f[0]] = fetch(KIT + 'sfx/' + f[0]).then(r => r.arrayBuffer()).then(b => AC.decodeAudioData(b)).catch(() => null));
+  };
+  const sample = (kind, t0) => loadSound(kind).then(buf => {
+    if (!buf) return synth(kind, t0);
+    const src = AC.createBufferSource(), g = AC.createGain(); src.buffer = buf; g.gain.value = SOUNDS[kind][1] * T.sound;
+    src.connect(g).connect(AC.destination); src.start(Math.max(AC.currentTime, t0));
+  });
   let CUES = null, AC = null;
   const sfx = (kind, at) => { if (CUES) CUES.push({ kind, at: Math.round(at) }) };
   const noiseBuf = ac => { const b = ac.createBuffer(1, ac.sampleRate, ac.sampleRate), d = b.getChannelData(0), r = rng(9); for (let i = 0; i < d.length; i++) d[i] = r() * 2 - 1; return b };
@@ -253,8 +271,8 @@
     if (!T.sound || !cues || !cues.length) return;
     AC = AC || new (window.AudioContext || window.webkitAudioContext)();
     if (AC.state === 'suspended') AC.resume();
-    const now = AC.currentTime + .03;
-    cues.forEach(c => synth(c.kind, now + c.at / 1000 / rate));
+    const now = AC.currentTime + .08;
+    dedupe(cues).forEach(c => SOUNDS[c.kind] ? sample(c.kind, now + c.at / 1000 / rate) : synth(c.kind, now + c.at / 1000 / rate));
   };
 
   /* ---------- registry, render, seek ---------- */
@@ -293,7 +311,7 @@
     if (c.over === 'none' && T.drift > 0 && end > 0) A(g, [{ transform: 'scale(1)' }, { transform: `scale(${1 + T.drift / 100})` }], end, 0, 'linear');
     const cues = CUES.sort((a, b) => a.at - b.at); CUES = null;
     const rate = T.speed * (opt.rate || 1);
-    stage.querySelectorAll('video').forEach(v => { v.muted = true; v.loop = true; v.playsInline = true; v.play().catch(() => {}) });
+    stage.querySelectorAll('video').forEach(v => { v.muted = true; v.loop = true; v.playsInline = true; if (+v.dataset.start) v.currentTime = v.dataset.start / 1000; v.play().catch(() => {}) });
     stage.cues = cues.map(q => ({ kind: q.kind, at: Math.round(q.at / T.speed) }));
     if (opt.sound) playCues(cues, rate);
     // keep every animation: the browser drops finished ones with fill none, and seek must still reach them
@@ -302,7 +320,8 @@
     return { end: end / T.speed, comp: c, cues: stage.cues };
   };
   // freeze every animation on the stage at time ms (for frame capture)
-  const vidTime = (v, ms) => { const d = v.duration || 0; return d ? (ms / 1000) % d : 0 };
+  // a video can start at data-start (ms into the file), so a scene shows the same moment of your clip
+  const vidTime = (v, ms) => { const d = v.duration || 0, t = ((+v.dataset.start || 0) + ms) / 1000; return d ? t % d : 0 };
   const seek = (stage, ms) => {
     (stage.anims || stage.getAnimations({ subtree: true })).forEach(a => { a.pause(); a.currentTime = ms * a.playbackRate });
     stage.querySelectorAll('video').forEach(v => { v.pause(); v.currentTime = vidTime(v, ms) });
@@ -321,5 +340,5 @@
   const save = () => store.set('tokens', JSON.stringify(T));
   const reset = () => { for (const k in T) delete T[k]; Object.assign(T, DEF); store.del('tokens') };
 
-  window.WP = { SFX, playCues, T, DEF, reg, add, render, seek, seekAsync, applyTokens, fontsReady, load, save, reset, setFootage, setMatte, media, store, defaults, FONTS: Object.keys(FONT_URL), H, E, EI };
+  window.WP = { SFX, SOUNDS, dedupe, KIT, playCues, T, DEF, reg, add, render, seek, seekAsync, applyTokens, fontsReady, load, save, reset, setFootage, setMatte, media, store, defaults, FONTS: Object.keys(FONT_URL), H, E, EI };
 })();

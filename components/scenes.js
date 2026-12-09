@@ -13,6 +13,7 @@ const SCN = {
 
 WP.add({
   id: 'reveal', name: 'Product reveal', group: 'scene', over: 'scene',
+  moments: ['name', 'line', 'badge', 'compare', 'result'],   // beat.sync keys: when each lands, in ms from the beat start
   use: 'Introduces a product, tool or model. Half of your footage blurs, its logo flies in as a glass tile with the name and what it is. With two or more compare rows, the camera then travels to bars that show the difference (for example "2× cheaper"). Rows: name | value | logo URL | label on the bar.',
   fields: [
     { k: 'name', label: 'Name', def: 'Product name' },
@@ -41,33 +42,34 @@ WP.add({
     h.world(W, { dur: 9000 });
     const p = h.plate(P, C);
     h.veil(p, { region: right ? 'right' : 'left', edge: +d.edge || 45, blur: 26, darken: .45, at: 60, dur: 380 });
-    h.sfx('whoosh', 120);
     S.start({ focus: -60 }).move(0, { z: 60 }, 1600, WP.E);
     // logo tile flies in from depth, then the name rises, the line types, the badge lands
     const t = h.tile(G, { x: cx, y: 330, size: Math.min(230, span * .4), img: d.logo, name: d.name });
-    h.flyIn(t, 160); h.float(t, 500, 8, 4200); h.sfx('pop', 160);
+    // sync moments (ms from the beat start, a word lands on them): name, line, badge, compare, result
+    const t0 = Math.max(0, h.at('name', 300) - 140);
+    h.flyIn(t, t0); h.float(t, t0 + 340, 8, 4200); h.sfx('pop', t0 + 60);
     const nm = h.el('div', 'wp-kw nm', G); Object.assign(nm.style, { left: (cx - maxW / 2) + 'px', width: maxW + 'px' });
-    const landed = h.mrise(nm, d.name, 300, undefined, 320); SCN.fit(nm, maxW); h.base(nm, 640);
+    const landed = h.mrise(nm, d.name, t0 + 140, undefined, 320); SCN.fit(nm, maxW); h.base(nm, 640);
     const ln = h.el('div', 'wp-line ln', G); Object.assign(ln.style, { left: (cx - maxW / 2) + 'px', width: maxW + 'px' });
-    let end = h.wordsIn(ln, d.line, landed - 120); h.base(ln, 712);
+    let end = h.wordsIn(ln, d.line, Math.max(landed - 120, h.at('line', 0) - 80)); h.base(ln, 712);
     if (String(d.badge).trim()) {
       const bd = h.el('div', 'bd', G);
       if (d.badgeLogo) h.tile(bd, { x: 0, y: 0, size: 44, img: d.badgeLogo, name: d.badge });
       bd.appendChild(document.createTextNode(String(d.badge).trim()));
       bd.style.top = '770px'; bd.style.left = '0px';
       bd.style.left = (cx - bd.offsetWidth / 2) + 'px';
-      h.fadeUp(bd, end - 120, 18); h.sfx('pop', end - 120); end += 150;
+      const bt = Math.max(end - 120, h.at('badge', 0) - 80); h.fadeUp(bd, bt, 18); end = bt + 270;
     }
     if (!compare) return S.run(end + 1400);
     // the camera travels to the bars, one frame to the side; the plate slides out, the world shows
-    const off = right ? 2300 : -2300, at = end + 600;
+    // the bars start building at 40 % of the camera move; with a 'compare' word they appear on it
+    const off = right ? 2300 : -2300, at = Math.max(end + 300, h.at('compare', end + 600 + T_ARRIVE()) - T_ARRIVE());
     S.move(at, Object.assign(S.aim(-60, off), { focus: -60 }));
     h.sfx('whoosh', at);
     const rs = h.el('div', 'wp-kw rs', B); rs.style.left = (960 + off - 750) + 'px';
     const bEnd = h.bars(B, rows, { x: 960 + off - 780, y: 470, w: 1560, at: at + T_ARRIVE() });
-    h.sfx('pop', at + T_ARRIVE());
-    const rEnd = h.mrise(rs, d.result, bEnd - 250, undefined, 320); SCN.fit(rs, 1500); h.base(rs, 380);
-    h.sfx('thud', bEnd - 250);
+    const rEnd = h.mrise(rs, d.result, Math.max(at + T_ARRIVE() + 300, h.at('result', bEnd - 100) - 150), undefined, 320); SCN.fit(rs, 1500); h.base(rs, 380);
+    h.sfx('thud', Math.max(at + T_ARRIVE() + 300, h.at('result', bEnd - 100) - 150) + 120);
     return S.run(rEnd + 1400);
     // the bars start building while the camera is still landing, so the frame is never empty
     function T_ARRIVE() { return Math.round(h.T.camDur * .4) }
@@ -76,6 +78,7 @@ WP.add({
 
 WP.add({
   id: 'orbit', name: 'Item orbit', group: 'scene', over: 'scene',
+  moments: ['item'],   // beat.sync keys: when each lands, in ms from the beat start
   use: 'Counts through a list (tools, steps, rules). Numbered glass tiles sit on a dashed arc; the arc turns to bring the current item forward while the others fall out of focus, and its name and line appear beside it. Use one beat per item and set "Comes from" to the item before, so the arc turns from there. Items: name | logo URL.',
   fields: [
     { k: 'items', label: 'Items: name | logo URL', multi: true, def: 'Item 1 | \nItem 2 | \nItem 3 | \nItem 4 | ' },
@@ -103,8 +106,9 @@ WP.add({
     const arc = h.el('div', 'arc', A);
     arc.innerHTML = `<svg width="1920" height="1080" aria-hidden="true"><circle cx="${CX}" cy="${CY}" r="${R}"/></svg>`;
     const ang = i => (i - 1) * STEP; // degrees, clockwise = down
-    const rot0 = -(turn ? ang(from) : ang(act)), rot1 = -ang(act), at = 150;
     const dur = h.T.camDur;
+    // sync moment 'item': the current item lands on that word
+    const rot0 = -(turn ? ang(from) : ang(act)), rot1 = -ang(act), at = Math.max(0, h.at('item', 150 + (turn ? dur * .8 : 0)) - (turn ? dur * .8 : 0));
     h.A(arc, [{ transform: `rotate(${rot0}deg)` }, { transform: `rotate(${rot1}deg)` }], turn ? dur : 1, at, h.CAM_E);
     if (turn) h.sfx('whoosh', at);
     items.forEach((it, k) => {
@@ -132,6 +136,7 @@ WP.add({
 
 WP.add({
   id: 'focus', name: 'Blur and focus', group: 'scene', over: 'scene',
+  moments: ['text'],   // beat.sync keys: when each lands, in ms from the beat start
   use: 'Pushes the frame back so one point can land: part or all of the background blurs and darkens, the point types on over it, and you can shrink into a framed card in the corner. Background: your footage, or a screenshot URL (for example the tool you are talking about).',
   fields: [
     { k: 'text', label: 'Point (use *word* for the accent)', multi: true, def: 'The point you are making, *one word* marked' },
@@ -163,9 +168,9 @@ WP.add({
     tx.style.top = (pos[1] - tx.offsetHeight / 2) + 'px';
     const words = [...tx.querySelectorAll('span')];
     // words rise in one after another
-    let t = 300;
+    let t = Math.max(200, h.at('text', 300));   // sync moment 'text': the first word lands on it
     words.forEach(s => { const parts = s.textContent.split(/(\s+)/); s.textContent = ''; parts.forEach(w => { if (!w.trim()) { s.appendChild(document.createTextNode(w)); return } const x = h.el('span', 'w', s, w); h.A(x, [{ opacity: 0, transform: 'translateY(22px)', filter: `blur(${6 * (h.T.blur ?? 1)}px)` }, { opacity: 1, transform: 'none', filter: 'blur(0px)' }], 300, t); t += 70 }) });
-    h.sfx('pop', 300);
+    h.sfx('pop', Math.max(200, h.at('text', 300)));
     S.start({ focus: -40 }).move(0, { z: 40 }, 2400, WP.E);
     return S.run(t + 1400);
   }
@@ -173,6 +178,7 @@ WP.add({
 
 WP.add({
   id: 'split', name: 'You and cards', group: 'scene', over: 'scene',
+  moments: ['title', 'card1', 'card2', 'card3'],   // beat.sync keys: when each lands, in ms from the beat start
   use: 'Explains two or three things side by side with you: your footage shrinks into a framed card on the left, a title bar and tagged cards build on the right. Cards: TAG | text, one per line.',
   fields: [
     { k: 'title', label: 'Title (use *word* for the accent)', def: 'Card title with *one word* marked' },
@@ -191,9 +197,10 @@ WP.add({
     h.toCard(p, { x: 110, y: 150, w: 600, h: 780, at: 80, dur: 500, fx: .5 });
     h.sfx('whoosh', 80);
     const tb = h.el('div', 'tb', K); SCN.marked(tb, d.title);
-    h.A(tb, [{ opacity: 0, transform: 'translateX(60px)' }, { opacity: 1, transform: 'none' }], 340, 380, WP.E); h.sfx('pop', 380);
+    h.A(tb, [{ opacity: 0, transform: 'translateX(60px)' }, { opacity: 1, transform: 'none' }], 340, Math.max(250, h.at('title', 380)), WP.E); h.sfx('pop', Math.max(250, h.at('title', 380)));
     let y = 280, t = 650;
-    h.rows(d.cards, 2).filter(r => r[0] || r[1]).slice(0, 3).forEach(([tag, text]) => {
+    h.rows(d.cards, 2).filter(r => r[0] || r[1]).slice(0, 3).forEach(([tag, text], ci) => {
+      t = Math.max(t, h.at('card' + (ci + 1), 0) - 100);   // sync moments 'card1', 'card2', 'card3'
       const cd = h.el('div', 'cd', K); cd.style.top = y + 'px';
       h.el('span', 'tg', cd, tag); const pp = h.el('p', '', cd);
       y += cd.offsetHeight + 24;
@@ -208,6 +215,7 @@ WP.add({
 
 WP.add({
   id: 'float', name: 'Things around you', group: 'scene', over: 'scene',
+  moments: ['item1', 'item2', 'item3', 'item4'],   // beat.sync keys: when each lands, in ms from the beat start
   use: 'Shows who or what you are naming: logos as glass tiles or people as cutouts float in beside you, in front of you or behind you (behind needs your cutout). Ends on a punch-in if you want one. Items: name | image URL | tile or cutout | left or right | front or behind.',
   fields: [
     { k: 'items', label: 'Items: name | image URL | tile/cutout | left/right | front/behind', multi: true, def: 'Thing 1 |  | tile | left | front\nThing 2 |  | tile | right | front' },
@@ -222,7 +230,8 @@ WP.add({
     const items = h.rows(d.items, 5).filter(r => r[0]);
     const per = { left: 0, right: 0 };
     let t = 150;
-    items.forEach(([name, img, kind, side, depth]) => {
+    items.forEach(([name, img, kind, side, depth], ii) => {
+      t = Math.max(t, h.at('item' + (ii + 1), 0) - 120);   // sync moments 'item1', 'item2'...
       const sd = /right/i.test(side) ? 'right' : 'left', k = per[sd]++;
       const behind = /behind/i.test(depth) && p.has, L = behind ? Bk : Fr;
       const x = behind ? (sd === 'left' ? 700 - k * 40 : 1220 + k * 40) : (sd === 'left' ? 330 + k * 60 : 1590 - k * 60), y = behind ? 420 + k * 260 : 330 + k * 330;

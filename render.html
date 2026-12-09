@@ -46,7 +46,8 @@ body.clear{background:transparent}
         const r = WP.render(s, beat, { transparent: !!q.get('clear') });
         // wait for footage, cutout and images so frame capture never shows an empty slot
         await Promise.all([...s.querySelectorAll('video')].map(v => v.readyState >= 2 ? 0 : new Promise(ok => { v.addEventListener('loadeddata', ok, { once: true }); v.addEventListener('error', ok, { once: true }); setTimeout(ok, 10000) })));
-        await Promise.all([...s.querySelectorAll('img')].map(i => i.complete ? 0 : new Promise(ok => { i.onload = i.onerror = ok; setTimeout(ok, 10000) })));
+        await Promise.all([...s.querySelectorAll('img')].map(i => i.complete ? 0 : new Promise(ok => { i.addEventListener('load', ok, { once: true }); i.addEventListener('error', ok, { once: true }); setTimeout(ok, 10000) })));
+        await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
         document.title = r.comp.name;
         window.WP_END = r.end;
         window.WP_CUES = r.cues;

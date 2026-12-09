@@ -11,6 +11,43 @@ A motion-graphics and editing style for talking-head YouTube videos. It was rebu
 2. Open http://localhost:4520 in Chrome.
 3. Change the dials and the text fields. Every graphic updates at once.
 
+To see graphics on your own clip, synced to what you say, use the sequence preview (next section).
+
+## See graphics on your clip (sequence preview)
+
+The sequence preview plays your clip with the graphics on top. Each graphic starts on a word you say, its moments land on words, and it exits after a word. Real sound effects play. A side panel lists each graphic, why it was chosen, and the words it lands on.
+
+1. Transcribe your clip on this computer. It needs ffmpeg and whisper.cpp (`brew install whisper-cpp`) with a model file (set `WHISPER_MODEL`). Nothing leaves your computer.
+   ```bash
+   node transcribe.mjs my-clip.mp4
+   ```
+   This writes `my-clip.words.json`: every word with its start and end in ms.
+2. Write `my-clip.sequence.json` next to the clip. An agent writes it from the words and the rules in this README.
+   ```json
+   {
+     "video": "my-clip.mp4",
+     "words": "my-clip.words.json",
+     "beats": [{
+       "from": "<first word>", "to": "<last word>",
+       "why": "<one line: what is said and why this graphic shows it>",
+       "beat": { "type": "reveal", "name": "<name>", "logo": "<path>" },
+       "sync": { "name": "<word>", "compare": "<word>", "result": "<word>" }
+     }]
+   }
+   ```
+   - `from`: the graphic starts 120 ms before this word.
+   - `to`: the graphic exits 200 ms after this word ends. Leave it out to let the graphic run its own length.
+   - `sync`: each moment of the graphic lands on a word. The moments of each scene are in its `moments` list in `components/scenes.js`.
+   - A word is its text (the first match at or after `from`, case and punctuation ignored), `#12` (word number 12, from 0) or `@4210` (ms into the clip).
+3. Start the preview:
+   ```bash
+   node preview.mjs my-clip.sequence.json
+   ```
+4. Open http://localhost:4530. Space plays and pauses. Click a graphic, a word or the track to jump there.
+5. Edit the sequence file and reload the page to see the change. Words that are not found show as a warning at the top. The preview never guesses a time.
+
+To export one graphic of the sequence, copy its `beat` and add `"footage"` (your clip), `"footStart"` (the graphic's start in ms), `"sync"` and `"out"` as ms from that start. Then run `export.mjs`.
+
 ## Files
 
 | File | What it is |
@@ -22,7 +59,10 @@ A motion-graphics and editing style for talking-head YouTube videos. It was rebu
 | `scene.js` | The scene runtime: the world behind the graphics, a camera with depth of field, footage treatments, your cutout, and visual pieces (glass tiles, cutouts, windows, bars, rings). |
 | `components/*.js` | One `WP.add({...})` per graphic. `scenes.js` holds the five scenes with a camera. `core.js` holds the first seven captions and cards. `captions.js`, `cards.js` and `frames.js` hold the rest. `camera.js` holds the camera grammar and the demo showcase. |
 | `render.html` | Renders one beat full size at 1920x1080 from JSON in the address. |
-| `export.mjs` | Exports one beat as a ProRes `.mov` for your editor, plus a `.cues.json` with the sound-effect times. Graphics over footage export with alpha. |
+| `export.mjs` | Exports one beat as a ProRes `.mov` for your editor, with the sound effects mixed in, plus a `.cues.json` with the sound-effect times. Graphics over footage export with alpha. |
+| `sfx/` | The real sound effects (Pixabay Content License, see `sfx/CREDITS.md`). `SOUNDS` in `kit.js` maps each cue kind to a file and a level. |
+| `transcribe.mjs` | Turns your clip into word times (`.words.json`) on this computer, with whisper.cpp. |
+| `sequence.html`, `seqlib.js`, `preview.mjs` | The sequence preview: your clip plus graphics placed on your words, with sound and the reason for each graphic. |
 
 ## Export a graphic for your edit
 
@@ -32,7 +72,7 @@ A motion-graphics and editing style for talking-head YouTube videos. It was rebu
    node export.mjs beat.json keyword.mov 30
    ```
 3. Put `keyword.mov` on the track above your footage. Captions are transparent (ProRes 4444). Cards are opaque (ProRes 422 HQ).
-4. Put a sound effect at each time in `keyword.cues.json` (ms from the start of the graphic).
+4. The sound effects are already in the `.mov` (one audio track). To place your own sounds instead, mute that track and use the times in `keyword.cues.json` (ms from the start of the graphic).
 
 To use a style you changed on the board, paste "Copy style" into `tokens.js` first, or add `"tokens": {...}` to the beat.
 
@@ -116,6 +156,13 @@ return S.run(end);
 - Something always moves: the camera creeps, tiles float, the world drifts. A hold is never a freeze.
 - A scene ends 1.2–1.4 s after its last element lands. The editor trims the rest.
 - Export at your footage's frame rate. `export.mjs` reads it from the `footage` file when you give no fps. A 23.976 fps clip exported at 25 fps repeats a frame every second, and that reads as stutter.
+
+**Exits and sync** (every scene)
+- Every scene exits by itself. The camera returns to the start in 450 ms, graphics shrink to 96 % and fade in 220 ms, the blur clears, a card grows back to full frame, and a soft `swish` plays. Austin's exits take about 5 frames.
+- `beat.out` (ms): the exit starts here. Without it, the exit starts when the scene ends. `beat.exit: false` turns the exit off.
+- `beat.sync` (`{moment: ms}`): when each moment lands, in ms from the beat start. The sequence preview fills it from your words. Each scene lists its moments in `moments`, for example reveal has `name`, `line`, `badge`, `compare` and `result`.
+- In a component, `h.at('result', def)` returns the synced time of a moment, or `def` when the beat has none. Schedule from it, and keep the scene's own minimum gaps, so a fast speaker never makes elements overlap.
+- `beat.footStart` (ms): the footage starts this far into the clip, so a scene shows the same moment as your clip.
 
 **Rules for scenes**
 - Assets come from the user or from official sources: logos, screenshots, cutouts. Never generate or redraw them. With no logo, the tile shows the first letter. See "Get real assets" below.
@@ -203,7 +250,28 @@ Sources: a Gemini watch of the full video with audio, in five 2.5-minute pieces,
 | Punchline word ("that changes everything") | bass thud |
 | Red X marks | glitch or static |
 
-The board plays synthesized stand-ins for these cues. In the real edit, use library sounds.
+The board, the preview and the export play real files from `sfx/`. `SOUNDS` in `kit.js` sets the file and level of each kind:
+
+| Kind | File | Level |
+|---|---|---|
+| `pop` | pop.mp3 | 0.45 |
+| `whoosh` | whoosh-short.mp3 | 0.55 |
+| `swish` (exits) | whoosh-short.mp3 | 0.28 |
+| `click` | click.mp3 | 0.6 |
+| `ding` | notification.mp3 | 0.4 |
+| `type` | typing.mp3 | 0.35 |
+| `thud` | impact-bass-1.mp3 | 0.7 |
+| `glitch` | glitch-1.mp3 | 0.35 |
+| `sparkle`, `riser`, `chime` | sparkle.mp3, riser.mp3, chime.mp3 | 0.4 |
+
+`paper` has no file yet and plays a synthesized stand-in. The same kind twice within 120 ms plays once.
+
+The public repository does not include the mp3 files, because the Pixabay licence does not allow distributing them on their own. Copy them into `sfx/` from the `media-use` skill (`audio/assets/sfx/`) or download them from Pixabay with the names in the table. Without the files, the kit plays synthesized stand-ins and the export has a silent track.
+
+Rules for sound:
+- A sound marks an event the viewer must notice: a name lands, the camera travels, a result lands. It does not mark every element.
+- One sound per event. Do not stack a pop on a whoosh at the same time.
+- The punchline (the result) gets the `thud`. Use it once per graphic at most.
 
 **Screen recordings and demos**
 - Full-screen UI recordings, 2 to 7 seconds each.

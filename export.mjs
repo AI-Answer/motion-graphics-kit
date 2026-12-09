@@ -83,7 +83,7 @@ try {
     for (let i = 0; i < 100 && !(await evaluate('document.body&&document.body.dataset.ready')); i++) await sleep(150);
   }
   await sleep(300);
-  const end = await evaluate('window.WP_END'), cues = await evaluate('window.WP_CUES');
+  const end = await evaluate('window.WP_END'), cues = await evaluate('WP.dedupe(window.WP_CUES || [])'), SOUNDS = await evaluate('WP.SOUNDS');
   const n = Math.ceil(end / 1000 * fps);
   fs.mkdirSync(`${tmp}/f`);
   for (let f = 0; f < n; f++) {
@@ -92,10 +92,17 @@ try {
     fs.writeFileSync(`${tmp}/f/${String(f).padStart(5, '0')}.png`, Buffer.from(shot.data, 'base64'));
   }
   const enc = clear ? ['-c:v', 'prores_ks', '-profile:v', '4444', '-pix_fmt', 'yuva444p10le'] : ['-c:v', 'prores_ks', '-profile:v', '3', '-pix_fmt', 'yuv422p10le'];
-  const r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-framerate', rate, '-i', `${tmp}/f/%05d.png`, ...enc, out], { stdio: 'inherit' });
+  // sound: every cue's file delayed to its time at its level, mixed into one track (silence if none)
+  const snd = cues.filter(c => SOUNDS[c.kind] && fs.existsSync(path.join(root, 'sfx', SOUNDS[c.kind][0])));
+  const ain = snd.flatMap(c => ['-i', path.join(root, 'sfx', SOUNDS[c.kind][0])]);
+  const durS = (n / fps).toFixed(3);
+  const fc = snd.length
+    ? snd.map((c, i) => `[${i + 1}:a]aformat=sample_rates=48000:channel_layouts=stereo,adelay=${Math.max(0, c.at)}:all=1,volume=${SOUNDS[c.kind][1]}[s${i}]`).join(';') + `;${snd.map((_, i) => `[s${i}]`).join('')}amix=inputs=${snd.length}:normalize=0,apad,atrim=0:${durS}[a]`
+    : `anullsrc=r=48000:cl=stereo,atrim=0:${durS}[a]`;
+  const r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-framerate', rate, '-i', `${tmp}/f/%05d.png`, ...ain, '-filter_complex', fc, '-map', '0:v', '-map', '[a]', ...enc, '-c:a', 'pcm_s16le', out], { stdio: 'inherit' });
   if (r.status) throw new Error('ffmpeg failed');
   fs.writeFileSync(out.replace(/\.[^.]+$/, '') + '.cues.json', JSON.stringify(cues, null, 1));
-  console.log(`${out}: ${n} frames at ${rate} fps, ${clear ? 'transparent' : 'opaque'}; ${cues.length} sound cues`);
+  console.log(`${out}: ${n} frames at ${rate} fps, ${clear ? 'transparent' : 'opaque'}; ${snd.length} sounds mixed in`);
 } finally {
   try { ws && ws.close() } catch (e) {}
   const gone = new Promise(r => chrome.once('exit', r)); chrome.kill(); await Promise.race([gone, sleep(3000)]);

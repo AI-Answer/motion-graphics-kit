@@ -1,4 +1,5 @@
-.DS_Store
-*.mov
 *.cues.json
+*.mov
+*.mp3
+.DS_Store
 node_modules/
