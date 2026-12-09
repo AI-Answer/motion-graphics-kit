@@ -32,6 +32,13 @@ window.WP_TOKENS = {
   rise: 20,               // px cards fade up from
   fadeDur: 250,           // ms for a card to fade up
   drift: 2,               // % a full-screen card slowly scales up while it holds, so it never freezes (0 = off)
+  // scenes: a world behind the graphics and a camera that moves through it
+  world: '#17110F',       // scene backdrop base colour
+  worldGlow: '#7E3626',   // soft glow drifting in the backdrop
+  dust: 0.5,              // drifting dust in the backdrop (0 = off)
+  dof: 12,                // px of blur for a layer 500 depth units out of focus (depth of field)
+  blur: 1,                // multiplier on every blur in the kit (0 = nothing is ever blurred)
+  camDur: 900,            // ms for a camera move between two stops
   // camera and look (footage only)
   pushIn: 1,              // slow push-in scale over pushDur (1 = off; the reference holds every shot still)
   pushDur: 8,             // seconds

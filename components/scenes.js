@@ -1,0 +1,242 @@
+/* Scene graphics: built with scene.js. Each one is a small world with a camera, not text on a frame.
+   They use your footage (board: "Your footage"; beat: "footage": "<file or URL>") and, when you add it,
+   your cutout (board: "Your cutout"; beat: "matte": "<file or URL>"), so graphics can sit behind you.
+   Images (logos, screenshots, people cutouts) are URLs or file paths in the fields. Without an image,
+   a logo tile shows the first letter of the name. */
+
+const SCN = {
+  // fit one line of text into a width by shrinking its font
+  fit(e, maxW) { const w = e.scrollWidth; if (w > maxW) e.style.fontSize = (parseFloat(getComputedStyle(e).fontSize) * maxW / w).toFixed(1) + 'px' },
+  // text with *marked* words in the accent colour
+  marked(e, text) { e.innerHTML = ''; String(text).split(/(\*[^*]+\*)/).forEach(p => { if (!p) return; const m = /^\*(.+)\*$/.exec(p); const s = document.createElement('span'); s.textContent = m ? m[1] : p; if (m) s.className = 'acc'; e.appendChild(s) }) }
+};
+
+WP.add({
+  id: 'reveal', name: 'Product reveal', group: 'scene', over: 'scene',
+  use: 'Introduces a product, tool or model. Half of your footage blurs, its logo flies in as a glass tile with the name and what it is. With two or more compare rows, the camera then travels to bars that show the difference (for example "2× cheaper"). Rows: name | value | logo URL | label on the bar.',
+  fields: [
+    { k: 'name', label: 'Name', def: 'Product name' },
+    { k: 'line', label: 'What it is', def: 'what it is, in a few words' },
+    { k: 'logo', label: 'Logo URL (empty = first letter)', def: '' },
+    { k: 'badge', label: 'Badge under it (empty = none)', def: 'where it is' },
+    { k: 'badgeLogo', label: 'Badge logo URL', def: '' },
+    { k: 'side', label: 'Graphic side (this side blurs)', def: 'right', options: ['right', 'left'] },
+    { k: 'edge', label: 'Blur covers (% of the width, from that side)', def: '45' },
+    { k: 'rows', label: 'Compare rows: name | value | logo URL | label (empty = no compare)', multi: true, def: 'Product name | 1 |  | value\nThe other one | 2 |  | value' },
+    { k: 'result', label: 'The difference, over the bars', def: 'the difference' }
+  ],
+  css: `.wp-reveal .nm{position:absolute;left:0;text-align:center;white-space:nowrap}
+.wp-reveal .ln{position:absolute;left:0;text-align:center}
+.wp-reveal .bd{position:absolute;height:64px;padding:0 26px 0 14px;border-radius:32px;display:flex;align-items:center;gap:14px;background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.22);backdrop-filter:blur(calc(12px * var(--blur)));font:500 30px/1 var(--sans);color:#fff;white-space:nowrap}
+.wp-reveal .bd .wp-tile{position:relative;left:0!important;top:0!important}
+.wp-reveal .rs{position:absolute;width:1500px;text-align:center;white-space:nowrap}`,
+  build(g, d, h) {
+    // the graphic sits centred in the blurred part of the frame and fits its width
+    const right = d.side !== 'left', edge = Math.min(70, Math.max(25, +d.edge || 45)), span = 1920 * edge / 100;
+    const cx = right ? 1920 - span / 2 - 40 : span / 2 + 40, maxW = span - 220;
+    const rows = h.rows(d.rows, 4).filter(r => r[0]).map((r, i) => ({ name: r[0], value: parseFloat(r[1]) || 0, img: r[2], label: r[3], hi: i === 0 }));
+    const compare = rows.length >= 2;
+    const S = h.scene(g);
+    const W = S.layer(1500, '', { maxBlur: 2 }), P = S.layer(0), G = S.layer(-150), B = S.layer(-60), C = S.layer(0);
+    h.world(W, { dur: 9000 });
+    const p = h.plate(P, C);
+    h.veil(p, { region: right ? 'right' : 'left', edge: +d.edge || 45, blur: 26, darken: .45, at: 120, dur: 700 });
+    h.sfx('whoosh', 120);
+    S.start({ focus: -60 }).move(0, { z: 60 }, 1600, WP.E);
+    // logo tile flies in from depth, then the name rises, the line types, the badge lands
+    const t = h.tile(G, { x: cx, y: 330, size: Math.min(230, span * .4), img: d.logo, name: d.name });
+    h.flyIn(t, 300, { from: .4, dy: 60 }); h.float(t, 1000, 8, 4200); h.sfx('pop', 380);
+    const nm = h.el('div', 'wp-kw nm', G); Object.assign(nm.style, { left: (cx - maxW / 2) + 'px', width: maxW + 'px' });
+    const landed = h.mrise(nm, d.name, 620, undefined, 420); SCN.fit(nm, maxW); h.base(nm, 640);
+    const ln = h.el('div', 'wp-line ln', G); Object.assign(ln.style, { left: (cx - maxW / 2) + 'px', width: maxW + 'px' });
+    let end = h.type(ln, d.line, landed - 100, 30); h.base(ln, 712);
+    if (String(d.badge).trim()) {
+      const bd = h.el('div', 'bd', G);
+      if (d.badgeLogo) h.tile(bd, { x: 0, y: 0, size: 44, img: d.badgeLogo, name: d.badge });
+      bd.appendChild(document.createTextNode(String(d.badge).trim()));
+      bd.style.top = '770px'; bd.style.left = '0px';
+      bd.style.left = (cx - bd.offsetWidth / 2) + 'px';
+      h.fadeUp(bd, end - 100, 18); h.sfx('pop', end - 100); end += 300;
+    }
+    if (!compare) return S.run(end + 2200);
+    // the camera travels to the bars, one frame to the side; the plate slides out, the world shows
+    const off = right ? 2300 : -2300, at = end + 1300;
+    S.move(at, Object.assign(S.aim(-60, off), { focus: -60 }));
+    h.sfx('whoosh', at);
+    const rs = h.el('div', 'wp-kw rs', B); rs.style.left = (960 + off - 750) + 'px';
+    const bEnd = h.bars(B, rows, { x: 960 + off - 780, y: 470, w: 1560, at: at + T_ARRIVE() });
+    h.sfx('pop', at + T_ARRIVE());
+    const rEnd = h.mrise(rs, d.result, bEnd - 200, undefined, 420); SCN.fit(rs, 1500); h.base(rs, 380);
+    h.sfx('thud', bEnd - 200);
+    return S.run(rEnd + 2200);
+    function T_ARRIVE() { return Math.round(h.T.camDur * .7) }
+  }
+});
+
+WP.add({
+  id: 'orbit', name: 'Item orbit', group: 'scene', over: 'scene',
+  use: 'Counts through a list (tools, steps, rules). Numbered glass tiles sit on a dashed arc; the arc turns to bring the current item forward while the others fall out of focus, and its name and line appear beside it. Use one beat per item and set "Comes from" to the item before, so the arc turns from there. Items: name | logo URL.',
+  fields: [
+    { k: 'items', label: 'Items: name | logo URL', multi: true, def: 'Item 1 | \nItem 2 | \nItem 3 | \nItem 4 | ' },
+    { k: 'active', label: 'Current item (number)', def: '2' },
+    { k: 'from', label: 'Comes from item (number, empty = no turn)', def: '1' },
+    { k: 'line', label: 'Line for the current item', def: 'what this one does' },
+    { k: 'word', label: 'Big word behind (empty = none)', def: 'WORD' }
+  ],
+  css: `.wp-orbit .wd{position:absolute;left:-200px;top:300px;width:2400px;text-align:center;font:800 520px/1 var(--sans);letter-spacing:-.02em;color:transparent;-webkit-text-stroke:3px rgba(255,255,255,.16);white-space:nowrap}
+.wp-orbit .arc{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:-160px 540px}
+.wp-orbit svg{position:absolute;left:0;top:0;overflow:visible}
+.wp-orbit circle{fill:none;stroke:rgba(255,255,255,.75);stroke-width:4;stroke-dasharray:14 14}
+.wp-orbit .nm{position:absolute;left:880px;white-space:nowrap}
+.wp-orbit .ln{position:absolute;left:884px;width:900px}`,
+  build(g, d, h) {
+    const items = h.rows(d.items, 2).filter(r => r[0]);
+    const n = Math.max(1, items.length), act = Math.min(n, Math.max(1, parseInt(d.active) || 1));
+    const from = parseInt(d.from), turn = from >= 1 && from <= n && from !== act;
+    const S = h.scene(g);
+    const W = S.layer(1500, '', { maxBlur: 2 }), Wd = S.layer(500), A = S.layer(0), I = S.layer(-80);
+    h.world(W, { dur: 9000 });
+    if (String(d.word).trim()) { const wd = h.el('div', 'wd', Wd, String(d.word).trim()); h.fadeIn(wd, 0, 600) }
+    // arc: circle centred left of the frame; the current item sits at angle 0 (right of the centre)
+    const CX = -160, CY = 540, R = 880, STEP = 17;
+    const arc = h.el('div', 'arc', A);
+    arc.innerHTML = `<svg width="1920" height="1080" aria-hidden="true"><circle cx="${CX}" cy="${CY}" r="${R}"/></svg>`;
+    const ang = i => (i - 1) * STEP; // degrees, clockwise = down
+    const rot0 = -(turn ? ang(from) : ang(act)), rot1 = -ang(act), at = 150;
+    const dur = h.T.camDur;
+    h.A(arc, [{ transform: `rotate(${rot0}deg)` }, { transform: `rotate(${rot1}deg)` }], turn ? dur : 1, at, h.CAM_E);
+    if (turn) h.sfx('whoosh', at);
+    items.forEach((it, k) => {
+      const i = k + 1, a = ang(i) * Math.PI / 180;
+      const x = CX + R * Math.cos(a), y = CY + R * Math.sin(a);
+      const holder = h.el('div', '', arc); holder.style.cssText = `position:absolute;left:0;top:0;transform-origin:${x}px ${y}px`;
+      const t = h.tile(holder, { x, y, size: 170, img: it[1], name: it[0], num: i });
+      // tiles stay upright while the arc turns, and blur by distance from the current item
+      h.A(holder, [{ transform: `rotate(${-rot0}deg)` }, { transform: `rotate(${-rot1}deg)` }], turn ? dur : 1, at, h.CAM_E);
+      const d0 = Math.abs(i - (turn ? from : act)), d1 = Math.abs(i - act);
+      const bl = x => Math.min(18, x * h.T.dof * .9 * (h.T.blur ?? 1)), op = x => x ? .55 : 1;
+      h.A(t, [{ filter: `blur(${bl(d0)}px)`, opacity: op(d0) }, { filter: `blur(${bl(d1)}px)`, opacity: op(d1) }], turn ? dur : 1, at, h.CAM_E);
+      if (i === act) h.A(t, [{ scale: 1 }, { scale: 1.18 }, { scale: 1.1 }], 500, at + (turn ? dur * .75 : 0), WP.E);
+    });
+    const land = at + (turn ? dur * .8 : 0);
+    const nm = h.el('div', 'wp-kw nm', I);
+    const e1 = h.mrise(nm, items[act - 1] ? items[act - 1][0] : '', land, undefined, 420); SCN.fit(nm, 980); h.base(nm, 560);
+    h.sfx('pop', land);
+    const ln = h.el('div', 'wp-line ln', I);
+    const e2 = h.type(ln, d.line, e1 - 100, 30); h.base(ln, 632);
+    S.start({ focus: 0 });
+    return S.run(e2 + 2200);
+  }
+});
+
+WP.add({
+  id: 'focus', name: 'Blur and focus', group: 'scene', over: 'scene',
+  use: 'Pushes the frame back so one point can land: part or all of the background blurs and darkens, the point types on over it, and you can shrink into a framed card in the corner. Background: your footage, or a screenshot URL (for example the tool you are talking about).',
+  fields: [
+    { k: 'text', label: 'Point (use *word* for the accent)', multi: true, def: 'The point you are making, *one word* marked' },
+    { k: 'region', label: 'Blur', def: 'full', options: ['full', 'left', 'right', 'top', 'bottom'] },
+    { k: 'amount', label: 'Blur amount (px)', def: '28' },
+    { k: 'darken', label: 'Darken (0 to 1)', def: '0.45' },
+    { k: 'you', label: 'You', def: 'corner card', options: ['corner card', 'stay in the frame'] },
+    { k: 'img', label: 'Background image URL (empty = your footage)', def: '' }
+  ],
+  css: `.wp-focus .tx{position:absolute;width:1100px;text-align:center;font:600 64px/1.18 var(--sans);color:#fff;letter-spacing:-.01em}
+.wp-focus .tx .acc{color:var(--accent)}
+.wp-focus .bgimg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}`,
+  build(g, d, h) {
+    const card = d.you === 'corner card';
+    const S = h.scene(g);
+    const P = S.layer(0), Y = S.layer(0), X = S.layer(-80), C = S.layer(0);
+    // the background: a screenshot, or your footage
+    let back;
+    if (String(d.img).trim()) { back = { wrap: h.el('div', 'wp-plate', P), parts: [] }; const im = h.el('img', 'bgimg', back.wrap); im.src = d.img; im.alt = ''; back.veils = h.el('div', 'wp-veils', back.wrap); back.parts = [back.wrap] }
+    else back = h.plate(P, card ? null : C);
+    const reg = card && !String(d.img).trim() ? 'full' : d.region;
+    h.veil(back, { region: reg, blur: +d.amount || 28, darken: +d.darken || 0, at: 100, dur: 600 });
+    h.sfx('whoosh', 100);
+    // you, sharp, in a framed card (a second copy of your footage that is not blurred)
+    if (card) { const you = h.plate(Y, null); h.toCard(you, { x: 1500, y: 640, w: 330, h: 380, at: String(d.img).trim() ? 0 : 150, dur: String(d.img).trim() ? 1 : 650, fx: .5 }) }
+    const pos = { full: [960, 540], left: [480, 540], right: [1440, 540], top: [960, 300], bottom: [960, 800] }[reg] || [960, 540];
+    const tx = h.el('div', 'tx', X); SCN.marked(tx, d.text);
+    tx.style.left = Math.min(1920 - 1140, Math.max(40, pos[0] - 550 - (card && reg === 'full' ? 150 : 0))) + 'px';
+    tx.style.top = (pos[1] - tx.offsetHeight / 2) + 'px';
+    const words = [...tx.querySelectorAll('span')];
+    // words rise in one after another
+    let t = 450;
+    words.forEach(s => { const parts = s.textContent.split(/(\s+)/); s.textContent = ''; parts.forEach(w => { if (!w.trim()) { s.appendChild(document.createTextNode(w)); return } const x = h.el('span', 'w', s, w); h.A(x, [{ opacity: 0, transform: 'translateY(22px)', filter: `blur(${6 * (h.T.blur ?? 1)}px)` }, { opacity: 1, transform: 'none', filter: 'blur(0px)' }], 380, t); t += 55 }) });
+    h.sfx('pop', 450);
+    S.start({ focus: -40 }).move(0, { z: 40 }, 2400, WP.E);
+    return S.run(t + 2400);
+  }
+});
+
+WP.add({
+  id: 'split', name: 'You and cards', group: 'scene', over: 'scene',
+  use: 'Explains two or three things side by side with you: your footage shrinks into a framed card on the left, a title bar and tagged cards build on the right. Cards: TAG | text, one per line.',
+  fields: [
+    { k: 'title', label: 'Title (use *word* for the accent)', def: 'Card title with *one word* marked' },
+    { k: 'cards', label: 'Cards: TAG | text', multi: true, def: 'FIRST | what the first card says\nSECOND | what the second card says' }
+  ],
+  css: `.wp-split .tb{position:absolute;left:770px;top:150px;width:1040px;height:96px;border-radius:18px;display:flex;align-items:center;padding:0 36px;box-sizing:border-box;font:600 40px/1 var(--sans);color:#fff;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.2);backdrop-filter:blur(calc(14px * var(--blur)));white-space:nowrap}
+.wp-split .tb .acc{color:var(--accent);margin:0 .25em}
+.wp-split .cd{position:absolute;left:770px;width:1040px;border-radius:18px;padding:30px 36px 34px;box-sizing:border-box;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.16);backdrop-filter:blur(calc(14px * var(--blur)))}
+.wp-split .tg{display:inline-block;padding:9px 16px;border-radius:9px;background:var(--accentFill);font:700 22px/1 var(--sans);letter-spacing:.06em;color:#fff;text-transform:uppercase}
+.wp-split .cd p{margin:20px 0 0;font:italic 500 36px/1.35 var(--sans);color:rgba(255,255,255,.92)}`,
+  build(g, d, h) {
+    const S = h.scene(g);
+    const W = S.layer(1200, '', { maxBlur: 2 }), P = S.layer(0), K = S.layer(-50);
+    h.world(W, { dur: 10000 });
+    const p = h.plate(P, null);
+    h.toCard(p, { x: 110, y: 150, w: 600, h: 780, at: 150, dur: 750, fx: .5 });
+    h.sfx('whoosh', 150);
+    const tb = h.el('div', 'tb', K); SCN.marked(tb, d.title);
+    h.A(tb, [{ opacity: 0, transform: 'translateX(60px)' }, { opacity: 1, transform: 'none' }], 500, 650, WP.E); h.sfx('pop', 650);
+    let y = 280, t = 1200;
+    h.rows(d.cards, 2).filter(r => r[0] || r[1]).slice(0, 3).forEach(([tag, text]) => {
+      const cd = h.el('div', 'cd', K); cd.style.top = y + 'px';
+      h.el('span', 'tg', cd, tag); const pp = h.el('p', '', cd);
+      y += cd.offsetHeight + 24;
+      h.A(cd, [{ opacity: 0, transform: 'translateY(40px)' }, { opacity: 1, transform: 'none' }], 550, t, WP.E);
+      h.sfx('pop', t);
+      t = h.type(pp, text, t + 200, 40) + 900;
+    });
+    S.start({ focus: 0 }).move(0, { z: 70 }, t + 1500, 'linear');
+    return S.run(t + 1500);
+  }
+});
+
+WP.add({
+  id: 'float', name: 'Things around you', group: 'scene', over: 'scene',
+  use: 'Shows who or what you are naming: logos as glass tiles or people as cutouts float in beside you, in front of you or behind you (behind needs your cutout). Ends on a punch-in if you want one. Items: name | image URL | tile or cutout | left or right | front or behind.',
+  fields: [
+    { k: 'items', label: 'Items: name | image URL | tile/cutout | left/right | front/behind', multi: true, def: 'Thing 1 |  | tile | left | front\nThing 2 |  | tile | right | front' },
+    { k: 'labels', label: 'Show names under tiles', def: 'yes', options: ['yes', 'no'] },
+    { k: 'punch', label: 'Punch in at the end', def: 'yes', options: ['yes', 'no'] }
+  ],
+  css: `.wp-float .lb{position:absolute;width:300px;text-align:center;font:600 30px/1.1 var(--sans);color:#fff;text-shadow:0 4px 18px rgba(0,0,0,.6)}`,
+  build(g, d, h) {
+    const S = h.scene(g);
+    const P = S.layer(0), Bk = S.layer(-20), C = S.layer(0), Fr = S.layer(-120);
+    const p = h.plate(P, C);
+    const items = h.rows(d.items, 5).filter(r => r[0]);
+    const per = { left: 0, right: 0 };
+    let t = 250;
+    items.forEach(([name, img, kind, side, depth]) => {
+      const sd = /right/i.test(side) ? 'right' : 'left', k = per[sd]++;
+      const behind = /behind/i.test(depth) && p.has, L = behind ? Bk : Fr;
+      const x = behind ? (sd === 'left' ? 700 - k * 40 : 1220 + k * 40) : (sd === 'left' ? 330 + k * 60 : 1590 - k * 60), y = behind ? 420 + k * 260 : 330 + k * 330;
+      let e;
+      if (/cutout/i.test(kind) && img) { e = h.cutout(L, { img, name, x: x - 200, y: y - 140, h: 620 }) }
+      else {
+        e = h.tile(L, { x, y, size: 210, img, name });
+        if (d.labels === 'yes') { const lb = h.el('div', 'lb', L, name); lb.style.left = (x - 150) + 'px'; lb.style.top = (y + 130) + 'px'; h.fadeUp(lb, t + 250, 14) }
+      }
+      h.flyIn(e, t, { from: .5, dx: sd === 'left' ? -80 : 80, dy: 30 }); h.float(e, t + 700, 10, 3600 + k * 500);
+      h.sfx('pop', t); t += 450;
+    });
+    const end = t + 2000;
+    S.start({ focus: 0 });
+    if (d.punch === 'yes') { S.move(end - 900, { z: 160 }, 260, 'cubic-bezier(.2,0,0,1)'); h.sfx('thud', end - 900) }
+    return S.run(end);
+  }
+});

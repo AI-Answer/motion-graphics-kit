@@ -50,6 +50,13 @@ dialog{background:var(--panel);color:var(--txt);border:1px solid var(--line);bor
 dialog::backdrop{background:#000a}
 dialog textarea{height:50vh;font:12px/1.5 var(--mono)}
 .note{font-size:13px}
+.ovr{margin-top:10px;padding:8px 0 0}
+.ovr summary{font-size:12px;min-height:28px}
+.ovr-b{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:0 14px}
+.ovr-b h4{grid-column:1/-1;margin:10px 0 0;font:500 11px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.ovr-b .tok{opacity:.55}
+.ovr-b .tok.set{opacity:1}
+.ovr-b .tok.set span::after{content:' ●';color:var(--accent)}
 @media (max-width:900px){.app{grid-template-columns:1fr}aside{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line)}}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
 </style>
@@ -68,6 +75,8 @@ dialog textarea{height:50vh;font:12px/1.5 var(--mono)}
     <summary>Footage</summary>
     <p class="note">Graphics over footage use a stand-in room. Pick your own clip or still to see them over it. It stays on this device.</p>
     <label class="tok">Your footage <input type="file" id="foot" accept="image/*,video/*"></label>
+    <label class="tok">Your cutout <input type="file" id="matte" accept="image/*,video/*"></label>
+    <p class="note">Your cutout is the same clip with only you on a transparent background (export it from CapCut, Premiere or DaVinci with background removal). With it, scenes can put graphics behind you.</p>
     <label class="tok" style="grid-template-columns:auto 1fr"><input type="checkbox" id="slow"> Slow motion (4×)</label>
     <label class="tok" style="grid-template-columns:auto 1fr"><input type="checkbox" id="snd"> Sound cues on Replay</label>
     <p class="note">The sounds are simple synthesized stand-ins that mark where a pop, whoosh, click or paper sound goes. Use real library sounds in the edit.</p>
@@ -88,11 +97,13 @@ dialog textarea{height:50vh;font:12px/1.5 var(--mono)}
 
 <script src="tokens.js"></script>
 <script src="kit.js"></script>
+<script src="scene.js"></script>
 <script src="components/core.js"></script>
 <script src="components/captions.js"></script>
 <script src="components/cards.js"></script>
 <script src="components/frames.js"></script>
 <script src="components/camera.js"></script>
+<script src="components/scenes.js"></script>
 <script>
 {
 const {T} = WP;
@@ -102,6 +113,7 @@ const DIALS = [
   ['Type', [{k:'serif',l:'Serif',t:'font',o:['Newsreader','Instrument Serif','Fraunces','Playfair Display','DM Serif Display']},{k:'sans',l:'Sans',t:'font',o:['DM Sans','Inter','Manrope','Space Grotesk']},{k:'mono',l:'Mono',t:'font',o:['JetBrains Mono','IBM Plex Mono','Space Mono']},
     {k:'keywordSize',l:'Keyword size',min:80,max:200,step:1,u:'px'},{k:'lineSize',l:'Caption line size',min:24,max:64,step:1,u:'px'},{k:'headSize',l:'Headline size',min:56,max:130,step:1,u:'px'},{k:'radius',l:'Card corners',min:0,max:40,step:1,u:'px'},{k:'stroke',l:'Line width',min:1,max:8,step:.5,u:'px'}]],
   ['Motion', [{k:'speed',l:'Overall speed',min:.25,max:2,step:.05,u:'×'},{k:'typeSpeed',l:'Typing speed',min:.4,max:3,step:.05,u:'×'},{k:'typeMax',l:'Longest typing time',min:200,max:3000,step:50,u:'ms'},{k:'wordGap',l:'Gap between words',min:0,max:400,step:5,u:'ms'},{k:'overshoot',l:'Pop overshoot',min:0,max:30,step:1,u:'px'},{k:'rise',l:'Card rise',min:0,max:80,step:1,u:'px'},{k:'fadeDur',l:'Card fade',min:80,max:900,step:10,u:'ms'},{k:'drift',l:'Card drift while holding',min:0,max:8,step:.5,u:'%'}]],
+  ['Scenes', [{k:'world',l:'World colour',t:'color'},{k:'worldGlow',l:'World glow',t:'color'},{k:'dust',l:'Dust',min:0,max:1.5,step:.05},{k:'dof',l:'Depth of field',min:0,max:40,step:1,u:'px'},{k:'blur',l:'Blur everywhere',min:0,max:2,step:.05,u:'×'},{k:'camDur',l:'Camera move',min:300,max:2000,step:50,u:'ms'}]],
   ['Camera, look and sound', [{k:'pushIn',l:'Slow push-in',min:1,max:1.25,step:.005,u:'×'},{k:'pushDur',l:'Push-in length',min:2,max:20,step:.5,u:'s'},{k:'punchIn',l:'Punch-in',min:1,max:2,step:.05,u:'×'},{k:'vignette',l:'Vignette',min:0,max:1,step:.01},{k:'grain',l:'Grain',min:0,max:.4,step:.01},{k:'sound',l:'Sound cue volume',min:0,max:1,step:.05}]]
 ];
 const dials=document.getElementById('dials');
@@ -123,7 +135,7 @@ DIALS.forEach(([g,list],gi)=>{
   dials.appendChild(d);
 });
 
-const GROUPS=[['footage','On your footage','Captions and pills that sit beside you while you talk.'],['card','Full-screen cards','Paper pages that take over the frame for a moment.'],['frame','Screens, camera and frames','How demos, recordings and the camera itself are framed.']];
+const GROUPS=[['scene','Scenes with a camera','A world, a camera that moves through it, your footage blurred, pushed or framed, real logos, screenshots and people. Load your footage on the left to see them for real.'],['footage','On your footage','Captions and pills that sit beside you while you talk.'],['card','Full-screen cards','Paper pages that take over the frame for a moment.'],['frame','Screens, camera and frames','How demos, recordings and the camera itself are framed.']];
 const host=document.getElementById('groups');
 const cards=[];
 let RATE=1;
@@ -133,7 +145,7 @@ GROUPS.forEach(([g,title,desc])=>{
   const grid=document.createElement('div'); grid.className='grid'; sec.appendChild(grid);
   list.forEach(c=>{
     const card=document.createElement('article'); card.className='cmp'; card.id='c-'+c.id;
-    card.innerHTML=`<div class="frame"><div class="wp-stage"></div></div><div class="cmp-b"><h3>${c.name} <span class="id">${c.id}</span></h3><p>${c.use}</p><div class="fields"></div><div class="row"><button data-a="play">Replay</button><button class="q" data-a="beat">Copy beat</button><a class="btn q" data-a="full" target="_blank" rel="noopener">Full size</a></div></div>`;
+    card.innerHTML=`<div class="frame"><div class="wp-stage"></div></div><div class="cmp-b"><h3>${c.name} <span class="id">${c.id}</span></h3><p>${c.use}</p><div class="fields"></div><details class="ovr"><summary>This graphic only</summary><p class="note">Changes here apply to this graphic only. Clear to follow the style again.</p><div class="ovr-b"></div><div class="row"><button class="q" data-a="clear">Clear</button></div></details><div class="row"><button data-a="play">Replay</button><button class="q" data-a="beat">Copy beat</button><a class="btn q" data-a="full" target="_blank" rel="noopener">Full size</a></div></div>`;
     const stage=card.querySelector('.wp-stage'), fields=card.querySelector('.fields');
     const saved=JSON.parse(WP.store.get('f:'+c.id)||'{}');
     c.fields.forEach(f=>{
@@ -144,7 +156,10 @@ GROUPS.forEach(([g,title,desc])=>{
       inp.value=saved[f.k]??f.def; inp.dataset.k=f.k; lab.appendChild(inp); fields.appendChild(lab);
       let t; inp.addEventListener('input',()=>{clearTimeout(t);t=setTimeout(()=>{save(item);play(item)},350)});
     });
-    const item={c,card,stage,fields,dirty:true,visible:false};
+    const item={c,card,stage,fields,dirty:true,visible:false,ovr:JSON.parse(WP.store.get('o:'+c.id)||'{}')};
+    const det=card.querySelector('.ovr'); const sum=()=>det.querySelector('summary').textContent='This graphic only'+(Object.keys(item.ovr).length?' ('+Object.keys(item.ovr).length+' changed)':''); sum(); item.sum=sum;
+    det.addEventListener('toggle',()=>{if(det.open)ovrUI(item)});
+    card.querySelector('[data-a=clear]').onclick=()=>{item.ovr={};WP.store.del('o:'+c.id);const b=card.querySelector('.ovr-b');b.innerHTML='';delete b.dataset.built;ovrUI(item);sum();play(item)};
     cards.push(item);
     card.querySelector('[data-a=play]').onclick=()=>play(item,true);
     card.querySelector('[data-a=beat]').onclick=()=>showText('Beat for '+c.name,JSON.stringify(beat(item),null,2));
@@ -153,8 +168,24 @@ GROUPS.forEach(([g,title,desc])=>{
   });
   host.appendChild(sec);
 });
-function beat(it){const b={type:it.c.id};it.fields.querySelectorAll('[data-k]').forEach(i=>b[i.dataset.k]=i.value);return b}
-function save(it){const b=beat(it);delete b.type;WP.store.set('f:'+it.c.id,JSON.stringify(b))}
+function beat(it){const b={type:it.c.id};it.fields.querySelectorAll('[data-k]').forEach(i=>b[i.dataset.k]=i.value);if(Object.keys(it.ovr).length)b.tokens=Object.assign({},it.ovr);return b}
+const FLAT=DIALS.flatMap(([g,l])=>l.map(x=>Object.assign({g},x)));
+function ovrUI(it){
+  const box=it.card.querySelector('.ovr-b'); if(box.dataset.built)return; box.dataset.built=1;
+  let g0='';
+  FLAT.forEach(x=>{
+    if(x.g!==g0){g0=x.g;const h=document.createElement('h4');h.textContent=x.g;box.appendChild(h)}
+    const lab=document.createElement('label'); lab.className='tok'+(x.k in it.ovr?' set':'');
+    if(x.t==='color'){lab.innerHTML=`<span>${x.l}</span><input type="color">`}
+    else if(x.t==='font'){lab.innerHTML=`<span>${x.l}</span><select>${x.o.map(f=>`<option>${f}</option>`).join('')}</select>`}
+    else{lab.innerHTML=`<span>${x.l}</span><output></output><input type="range" min="${x.min}" max="${x.max}" step="${x.step}">`}
+    const inp=lab.querySelector('input,select'), out=lab.querySelector('output'), v=it.ovr[x.k]??T[x.k];
+    inp.value=v; if(out)out.textContent=(+v)+(x.u||'');
+    let tm2; inp.addEventListener('input',()=>{it.ovr[x.k]=x.t==='color'||x.t==='font'?inp.value:+inp.value; if(out)out.textContent=inp.value+(x.u||''); lab.classList.add('set'); WP.store.set('o:'+it.c.id,JSON.stringify(it.ovr)); it.sum(); clearTimeout(tm2); tm2=setTimeout(()=>play(it),120)});
+    box.appendChild(lab);
+  });
+}
+function save(it){const b=beat(it);delete b.type;delete b.tokens;WP.store.set('f:'+it.c.id,JSON.stringify(b))}
 let ready=WP.fontsReady();
 function play(it,user){ready.then(()=>{WP.render(it.stage,beat(it),{rate:RATE,sound:user&&document.getElementById('snd').checked});it.dirty=false})}
 const fit=new ResizeObserver(es=>es.forEach(e=>e.target.style.setProperty('--s',e.contentRect.width/1920)));
@@ -165,6 +196,7 @@ let tm;
 function changed(){WP.applyTokens();WP.save();ready=WP.fontsReady();clearTimeout(tm);tm=setTimeout(()=>cards.forEach(it=>{it.dirty=true;if(it.visible)play(it)}),200)}
 document.getElementById('reset').onclick=()=>{WP.reset();Object.values(inputs).forEach(f=>f());changed()};
 document.getElementById('slow').onchange=e=>{RATE=e.target.checked?.25:1;cards.forEach(it=>{it.dirty=true;if(it.visible)play(it)})};
+document.getElementById('matte').onchange=e=>{const f=e.target.files[0];if(!f)return;WP.setMatte({url:URL.createObjectURL(f),kind:f.type.startsWith('video')?'video':'image'});cards.forEach(it=>{it.dirty=true;if(it.visible)play(it)})};
 document.getElementById('foot').onchange=e=>{const f=e.target.files[0];if(!f)return;WP.setFootage({url:URL.createObjectURL(f),kind:f.type.startsWith('video')?'video':'image'});cards.forEach(it=>{it.dirty=true;if(it.visible)play(it)})};
 const dlg=document.getElementById('dlg'),dx=document.getElementById('dlg-x');
 function showText(title,text){document.getElementById('dlg-t').textContent=title;dx.value=text;dlg.showModal();dx.select()}

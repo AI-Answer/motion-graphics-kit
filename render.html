@@ -16,14 +16,17 @@ body.clear{background:transparent}
 <div class="wp-stage" id="s"></div>
 <script src="tokens.js"></script>
 <script src="kit.js"></script>
+<script src="scene.js"></script>
 <script src="components/core.js"></script>
 <script src="components/captions.js"></script>
 <script src="components/cards.js"></script>
 <script src="components/frames.js"></script>
 <script src="components/camera.js"></script>
+<script src="components/scenes.js"></script>
 <script>
 /* render.html#<url-encoded JSON beat>
-   beat: {"type":"keyword","k":"Saving you","s":"time and money"} plus optional "tokens":{...} overrides.
+   beat: {"type":"keyword","k":"<keyword>","s":"<line>"} plus optional "tokens":{...} overrides,
+   and for scenes "footage" and "matte" (your cutout) as URLs.
    query: ?t=<ms> freezes the graphic at that time (frame capture), ?clear=1 drops the stand-in footage
    and makes the page transparent (overlay export), ?saved=1 uses the style saved by the board. */
 {
@@ -38,9 +41,12 @@ body.clear{background:transparent}
     if (q.get('clear')) { document.body.classList.add('clear'); document.documentElement.style.background = 'transparent' }
     const fit = () => s.style.setProperty('--s', Math.min(innerWidth / 1920, innerHeight / 1080));
     fit(); addEventListener('resize', fit);
-    WP.fontsReady().then(() => {
+    WP.fontsReady().then(async () => {
       try {
         const r = WP.render(s, beat, { transparent: !!q.get('clear') });
+        // wait for footage, cutout and images so frame capture never shows an empty slot
+        await Promise.all([...s.querySelectorAll('video')].map(v => v.readyState >= 2 ? 0 : new Promise(ok => { v.addEventListener('loadeddata', ok, { once: true }); v.addEventListener('error', ok, { once: true }); setTimeout(ok, 10000) })));
+        await Promise.all([...s.querySelectorAll('img')].map(i => i.complete ? 0 : new Promise(ok => { i.onload = i.onerror = ok; setTimeout(ok, 10000) })));
         document.title = r.comp.name;
         window.WP_END = r.end;
         window.WP_CUES = r.cues;

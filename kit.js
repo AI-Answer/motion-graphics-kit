@@ -43,7 +43,8 @@
     document.head.appendChild(l);
   };
   const FALLBACK = { serif: ",Georgia,'Times New Roman',serif", sans: ',system-ui,sans-serif', mono: ',ui-monospace,Menlo,monospace' };
-  function applyTokens(root = document.documentElement) {
+  function applyTokens(root = document.documentElement, T0 = T) {
+    const T = T0;
     ['serif', 'sans', 'mono'].forEach(f => loadFont(T[f]));
     const s = root.style;
     const px = ['keywordSize', 'lineSize', 'headSize', 'radius', 'stroke'];
@@ -56,6 +57,7 @@
     s.setProperty('--mono', `'${T.mono}'${FALLBACK.mono}`);
     s.setProperty('--vignette', T.vignette);
     s.setProperty('--grain', T.grain);
+    s.setProperty('--blur', T.blur ?? 1);
   }
   // wait for the font stylesheets first: document.fonts.load resolves at once when no @font-face matches yet
   const fontsReady = () => Promise.all([T.serif, T.sans, T.mono].map(f => loaded.get(f))).then(() => Promise.all([
@@ -218,6 +220,10 @@
     return cam;
   };
   const setFootage = f => { FOOT = f };
+  // your cutout: the speaker on a transparent background (video with alpha or PNG), so graphics can sit behind you
+  let MATTE = null;
+  const setMatte = f => { MATTE = f };
+  const media = () => ({ footage: FOOT, matte: MATTE });
 
 
   /* ---------- sound cues ----------
@@ -267,14 +273,27 @@
     stage.textContent = '';
     stage.className = 'wp-stage wp-' + c.id;
     if (c.over === 'footage' && !opt.transparent) footage(stage, { shot: beat.shot });
+    // per-graphic style: beat.tokens overrides the style for this graphic only
+    (stage._tok || []).forEach(k => stage.style.removeProperty(k)); stage._tok = [];
+    const saved = Object.assign({}, T), own = beat.tokens && Object.keys(beat.tokens).length ? beat.tokens : null;
+    if (own) {
+      Object.assign(T, own);
+      const before = new Set([...stage.style].filter(k => k.startsWith('--')));
+      applyTokens(stage, T);
+      stage._tok = [...stage.style].filter(k => k.startsWith('--') && !before.has(k));
+    }
     const g = el('div', 'wp-g', stage);
     const d = Object.assign(defaults(c), beat);
+    delete d.tokens;
+    H.beat = beat;
     CUES = [];
-    const end = c.build(g, d, H) || 0;
+    let end;
+    try { end = c.build(g, d, H) || 0 } finally { if (own) { for (const k in T) delete T[k]; Object.assign(T, saved) } }
     // a full-screen card keeps moving while it holds: a slow linear scale over its whole length
     if (c.over === 'none' && T.drift > 0 && end > 0) A(g, [{ transform: 'scale(1)' }, { transform: `scale(${1 + T.drift / 100})` }], end, 0, 'linear');
     const cues = CUES.sort((a, b) => a.at - b.at); CUES = null;
     const rate = T.speed * (opt.rate || 1);
+    stage.querySelectorAll('video').forEach(v => { v.muted = true; v.loop = true; v.playsInline = true; v.play().catch(() => {}) });
     stage.cues = cues.map(q => ({ kind: q.kind, at: Math.round(q.at / T.speed) }));
     if (opt.sound) playCues(cues, rate);
     // keep every animation: the browser drops finished ones with fill none, and seek must still reach them
@@ -283,12 +302,24 @@
     return { end: end / T.speed, comp: c, cues: stage.cues };
   };
   // freeze every animation on the stage at time ms (for frame capture)
-  const seek = (stage, ms) => (stage.anims || stage.getAnimations({ subtree: true })).forEach(a => { a.pause(); a.currentTime = ms * a.playbackRate });
+  const vidTime = (v, ms) => { const d = v.duration || 0; return d ? (ms / 1000) % d : 0 };
+  const seek = (stage, ms) => {
+    (stage.anims || stage.getAnimations({ subtree: true })).forEach(a => { a.pause(); a.currentTime = ms * a.playbackRate });
+    stage.querySelectorAll('video').forEach(v => { v.pause(); v.currentTime = vidTime(v, ms) });
+  };
+  // seek and wait until every video shows the frame at ms (frame export)
+  const seekAsync = async (stage, ms) => {
+    const vs = [...stage.querySelectorAll('video')];
+    await Promise.all(vs.map(v => v.readyState >= 1 ? 0 : new Promise(r => { v.addEventListener('loadedmetadata', r, { once: true }); setTimeout(r, 8000) })));
+    const waits = vs.map(v => { const t = vidTime(v, ms); if (Math.abs(v.currentTime - t) < 1e-3 && v.readyState >= 2) return 0; return new Promise(r => { v.addEventListener('seeked', r, { once: true }); setTimeout(r, 8000) }) });
+    seek(stage, ms);
+    await Promise.all(waits);
+  };
 
   /* ---------- token persistence ---------- */
   const load = () => { const s = store.get('tokens'); if (s) try { Object.assign(T, JSON.parse(s)) } catch (e) {} };
   const save = () => store.set('tokens', JSON.stringify(T));
   const reset = () => { for (const k in T) delete T[k]; Object.assign(T, DEF); store.del('tokens') };
 
-  window.WP = { SFX, playCues, T, DEF, reg, add, render, seek, applyTokens, fontsReady, load, save, reset, setFootage, store, defaults, FONTS: Object.keys(FONT_URL), H };
+  window.WP = { SFX, playCues, T, DEF, reg, add, render, seek, seekAsync, applyTokens, fontsReady, load, save, reset, setFootage, setMatte, media, store, defaults, FONTS: Object.keys(FONT_URL), H, E, EI };
 })();

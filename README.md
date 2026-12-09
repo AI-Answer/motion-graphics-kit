@@ -19,7 +19,8 @@ A motion-graphics and editing style for talking-head YouTube videos. It was rebu
 | `tokens.js` | The decided style. Paste the board's "Copy style" output here to make it the default. |
 | `kit.js` | The runtime: tokens to CSS variables, animation helpers, backgrounds, footage layer, sound cues, `render`, `seek`. |
 | `kit.css` | Shared stage rules and text roles. |
-| `components/*.js` | One `WP.add({...})` per graphic. `core.js` holds the first seven. `captions.js`, `cards.js` and `frames.js` hold the rest. `camera.js` holds the camera grammar and the demo showcase. |
+| `scene.js` | The scene runtime: the world behind the graphics, a camera with depth of field, footage treatments, your cutout, and visual pieces (glass tiles, cutouts, windows, bars, rings). |
+| `components/*.js` | One `WP.add({...})` per graphic. `scenes.js` holds the five scenes with a camera. `core.js` holds the first seven captions and cards. `captions.js`, `cards.js` and `frames.js` hold the rest. `camera.js` holds the camera grammar and the demo showcase. |
 | `render.html` | Renders one beat full size at 1920x1080 from JSON in the address. |
 | `export.mjs` | Exports one beat as a ProRes `.mov` for your editor, plus a `.cues.json` with the sound-effect times. Graphics over footage export with alpha. |
 
@@ -34,6 +35,12 @@ A motion-graphics and editing style for talking-head YouTube videos. It was rebu
 4. Put a sound effect at each time in `keyword.cues.json` (ms from the start of the graphic).
 
 To use a style you changed on the board, paste "Copy style" into `tokens.js` first, or add `"tokens": {...}` to the beat.
+
+**Scenes with your footage.** A scene needs your clip. Add these fields to the beat:
+- `"footage": "/absolute/path/clip.mp4"`: the stretch of your video that the scene sits on. Cut it to the scene's length first.
+- `"matte": "/absolute/path/cutout.png"` (a PNG with alpha for a still shot; a `.webm` with alpha for a moving one, which is not tested yet): you, cut out of that same clip. It is needed only for graphics behind you. Export it from CapCut (Remove background), Premiere or DaVinci (Magic Mask). The kit does not make cutouts.
+
+`export.mjs` serves local paths to the page by itself and seeks the video frame by frame. Scenes export opaque (ProRes 422 HQ), because they contain your footage. Put the `.mov` in place of that stretch of your clip.
 
 ## Make a new graphic (for agents)
 
@@ -52,6 +59,61 @@ To add a new component, copy one in `components/core.js`. Rules:
 - Create every animation at build time with a delay. Do not use timers.
 - Make every word the viewer reads a field.
 - Return the end time in ms.
+
+## Per-graphic overrides
+
+Every dial on the board is global. To change one graphic only, open "This graphic only" on its card. Every dial is there: for example blur 0 for this graphic, or another accent colour. The card shows how many dials you changed. "Clear" goes back to the global style.
+
+In a beat, the same thing is `"tokens": {"blur": 0, "accent": "#2F6FEB"}`. It changes this beat only.
+
+The `blur` dial (0 to 2) scales every blur in the kit: depth of field, motion blur, footage blur and the blur in the entrances. 0 turns all blur off.
+
+## Scenes (for agents)
+
+Scenes are the visual layer of the kit: a world, a camera that moves through it, your footage treated as one layer of it, and real assets. Use a scene when you name a product, compare things, count through a list, or make one point land. Use a caption when a word is enough.
+
+**Depth model** (`scene.js`)
+- A scene is a stack of layers. `S.layer(z)` makes a full-stage layer at depth z. 0 is your footage. Negative z is nearer the camera, positive z is further away.
+- Lay out each layer in stage pixels as it looks at rest. The camera then moves: x and y pan, z moves forward, `focus` picks the depth that is sharp.
+- Near layers move more than far ones (parallax). Layers away from the focus blur: `dof` px per 500 depth units past a ±150 sharp zone, times `blur`. `maxBlur` caps one layer, for example the world, so dust stays visible.
+- Camera moves use `cubic-bezier(.8,0,.2,1)`: slow out, fast through, slow in. A sideways move longer than 300 px gets motion blur in the middle. After the last move the camera keeps creeping forward, so the frame never freezes.
+
+```js
+const S = h.scene(g);
+const W = S.layer(1500, '', { maxBlur: 2 }); h.world(W, { dur: end });
+const P = S.layer(0), G = S.layer(-150);
+const p = h.plate(P, G);                           // your footage on P, your cutout on G
+h.veil(p, { region: 'right', edge: 40, blur: 26, darken: .45, at: 120 });
+const t = h.tile(G, { x: 1500, y: 330, size: 220, name: 'Product' }); h.flyIn(t, 300);
+S.start({ focus: 0 }).move(2500, { ...S.aim(-60, 2300), focus: -60 });
+return S.run(end);
+```
+
+**Helpers** (all on `h`)
+
+| Helper | What it does |
+|---|---|
+| `world(layer, {dur, seed})` | Dark base in `world`, drifting glows in `worldGlow` and the accent, dust (`dust`). Wider than the frame, so the camera can pan. |
+| `scene(parent)` | Returns `S`: `layer(z, cls, {maxBlur})`, `aim(z, px, py)` (camera x/y that centres a point of layer z), `start(state)`, `move(at, state, dur, ease)`, `run(end)`. |
+| `plate(back, front)` | Your footage (or the stand-in) on `back`, your cutout on `front`. Returns `{has, cut, parts}`; `has` is false when there is no cutout. |
+| `veil(plate, {region, edge, blur, darken, at, dur, out})` | Blurs and darkens part of the footage. `region`: full, left, right, top, bottom. `edge`: % of the frame from that side. |
+| `toCard(plate, {x, y, w, h, at, dur, r})` | Shrinks the footage into a framed card with a glow border. |
+| `push(plate, at, to, dur)` | Slow push into the footage. |
+| `tile(layer, {x, y, size, img, name, num})` | A glass logo tile centred on x, y. No image: the first letter of the name. `num` adds a number badge. |
+| `cutout(layer, {x, y, h, img, flip})` | A person or object cutout (PNG with alpha). |
+| `win(layer, {x, y, w, h, img})` | A screenshot in a glass window. No image: a plain window. |
+| `bars(layer, rows, {x, y, w, at})` | Bars that grow, the largest value fills w. Rows: `{name, value, img, label, hi}`. Returns the end time. |
+| `ring(layer, {x, y, r, frac, at, dur})` | A progress ring. |
+| `flyIn(el, at, {from, dx, dy, blur, dur})` | The default entrance for scene pieces: from small, low and blurred to sharp. |
+| `float(el, at, amp, dur)` | A slow idle float, so pieces never freeze. |
+| `rows(text, n)` | Parses lines of `a \| b \| c` into arrays of n fields. |
+
+**Rules for scenes**
+- Assets come from the user: logos, screenshots, cutouts. Never generate them. With no logo, the tile shows the first letter.
+- One accent per scene, as in captions: the name, the winning bar, or the current item.
+- Graphics that sit behind you go on a layer behind the cutout (`front` of `plate` is in front of them). Without a cutout, put graphics beside you, not on you.
+- Keep text 40 px or more inside the frame. The camera creep scales the layers by a few %.
+- Scene tokens: `world`, `worldGlow`, `dust`, `dof`, `blur`, `camDur`.
 
 ## Structure of a graphic (for agents)
 
@@ -144,7 +206,17 @@ The reference seems to use custom fonts. The kit uses the closest free fonts fro
 
 ## Catalog
 
-<!-- catalog: generated from components/*.js -->
+<!-- catalog: from the use and fields of components/*.js -->
+
+### Scenes with a camera
+
+| id | Name | When to use | Fields |
+|---|---|---|---|
+| `reveal` | Product reveal | Introduces a product, tool or model. Part of your footage blurs, its logo flies in as a glass tile with the name and what it is. With two or more compare rows, the camera then travels to bars that show the difference. Rows: name \| value \| logo URL \| label on the bar. | `name`, `line`, `logo`, `badge`, `badgeLogo`, `side` (right/left), `edge`, `rows`, `result` |
+| `orbit` | Item orbit | Counts through a list. Numbered glass tiles sit on a dashed arc; the arc turns to bring the current item forward while the others fall out of focus. One beat per item; "Comes from" is the item before. | `items`, `active`, `from`, `line`, `word` |
+| `focus` | Blur and focus | Pushes the frame back so one point can land: part or all of the background blurs and darkens, the point builds over it, and you can shrink into a framed card in the corner. | `text`, `region`, `amount`, `darken`, `you`, `img` |
+| `split` | You and cards | Explains two or three things beside you: your footage shrinks into a framed card on the left, a title bar and tagged cards build on the right. | `title`, `cards` |
+| `float` | Things around you | Shows who or what you are naming: logos as glass tiles or people as cutouts float in beside you, in front of you or behind you (behind needs your cutout). | `items`, `labels`, `punch` |
 
 ### On your footage
 

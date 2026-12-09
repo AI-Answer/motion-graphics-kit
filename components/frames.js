@@ -59,7 +59,7 @@
 .wp-screen .shot{position:relative;width:1920px;height:1080px;overflow:hidden}
 /* stand-in app: desktop and window colours belong to the mocked app, not to the style */
 .wp-screen .app{position:absolute;inset:0;background:linear-gradient(160deg,#4a5d8c,#1d2740 55%,#2d3d66)}
-.wp-screen .win{position:absolute;left:52px;top:44px;width:1816px;height:992px;border-radius:16px;background:#141413;filter:blur(3px);overflow:hidden}
+.wp-screen .win{position:absolute;left:52px;top:44px;width:1816px;height:992px;border-radius:16px;background:#141413;filter:blur(calc(3px * var(--blur,1)));overflow:hidden}
 .wp-screen .win i{position:absolute;display:block;border-radius:12px;background:#1f1f1d}
 .wp-screen .dim{position:absolute;inset:0;background:rgba(0,0,0,.45)}
 .wp-screen .dlg{position:absolute;left:612px;bottom:210px;width:690px;box-sizing:border-box;padding:30px 32px 28px;border-radius:18px;background:#262624;border:1px solid #3b3a37;box-shadow:0 30px 80px rgba(0,0,0,.6);font-family:var(--sans);display:flex;flex-direction:column;gap:20px}
@@ -99,7 +99,7 @@
       const k0 = { transform: 'translate(-50%,-50%) scale(1)' };
       const k1 = { transform: `translate(calc(${tx - 960}px - ${z * fx}%),calc(${ty - 540}px - ${z * fy}%)) scale(${z})` };
       h.A(cam, [k0, k1], 480, 250, 'cubic-bezier(.65,0,.35,1)');
-      h.A(cam, [{ filter: 'blur(0px)' }, { filter: 'blur(5px)', offset: .5 }, { filter: 'blur(0px)' }], 480, 250, 'ease-in-out', 'none');
+      h.A(cam, [{ filter: 'blur(0px)' }, { filter: `blur(${5 * (h.T.blur ?? 1)}px)`, offset: .5 }, { filter: 'blur(0px)' }], 480, 250, 'ease-in-out', 'none');
       h.sfx('whoosh', 230);
       // glowing ring around the button
       const ring = h.el('div', 'ring', btn || g);
@@ -194,13 +194,13 @@ ${L([[0, 723], [792, 704], [1404, 726]], 86, 140)}</svg>`;
       h.sfx('whoosh', 0);
       if (d.w1) {
         const w1 = h.el('div', 'wd w1', g, d.w1); bl(h, w1, 597);
-        h.A(w1, [{ opacity: 1, filter: 'blur(0px)' }, { opacity: 0, filter: 'blur(6px)' }], 260, 420, 'ease-in', 'forwards');
+        h.A(w1, [{ opacity: 1, filter: 'blur(0px)' }, { opacity: 0, filter: `blur(${6 * (h.T.blur ?? 1)}px)` }], 260, 420, 'ease-in', 'forwards');
       }
       const cr = h.el('div', 'cr', g); h.A(cr, [{ opacity: 0 }, { opacity: 1, offset: .15 }, { opacity: 1, offset: .85 }, { opacity: 0 }], 380, 450, 'linear');
       h.sfx('pop', 800);
       if (d.w2) {
         const w2 = h.el('div', 'wd w2', g, d.w2); bl(h, w2, 417);
-        h.A(w2, [{ opacity: 0, filter: 'blur(4px)' }, { opacity: 1, filter: 'blur(0px)' }], 300, 1550, 'ease-out');
+        h.A(w2, [{ opacity: 0, filter: `blur(${4 * (h.T.blur ?? 1)}px)` }, { opacity: 1, filter: 'blur(0px)' }], 300, 1550, 'ease-out');
         h.hide(w2, OUT, 60);
       }
       h.sfx('whoosh', OUT + 60);
