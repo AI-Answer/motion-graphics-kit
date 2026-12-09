@@ -92,7 +92,7 @@ WP.add({
   fields: [
     { k: 'text', label: 'Text', def: 'Chapter tag' }
   ],
-  css: `.wp-corner .c{position:absolute;left:57px;font:500 calc(var(--headSize) * .875)/1 var(--serif);color:var(--accent);white-space:nowrap;letter-spacing:-.04em}`,
+  css: `.wp-corner .c{position:absolute;left:57px;font:var(--dS) var(--dW) calc(var(--headSize) * .875 * var(--dScale))/1 var(--display);font-stretch:var(--dX);text-transform:var(--dCase);color:var(--accent);white-space:nowrap;letter-spacing:-.04em}`,
   build(g, d, h) {
     const c = h.el('div', 'c', g, String(d.text).trim());
     h.base(c, 1030);

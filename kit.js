@@ -31,21 +31,38 @@
     'Space Grotesk': 'Space+Grotesk:wght@400;500;700',
     'JetBrains Mono': 'JetBrains+Mono:wght@400;500',
     'IBM Plex Mono': 'IBM+Plex+Mono:wght@400;500',
-    'Space Mono': 'Space+Mono:wght@400'
+    'Space Mono': 'Space+Mono:wght@400',
+    'Archivo': 'Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,100..900',
+    'Montserrat': 'Montserrat:ital,wght@0,300..900;1,300..900',
+    // fs: = Fontshare (free for commercial use, ITF Free Font License); one stylesheet per family
+    'Clash Display': 'fs:clash-display@500,600,700',
+    'General Sans': 'fs:general-sans@300,301,400,500,600,700',
+    'Panchang': 'fs:panchang@500,700,800',
+    'Satoshi': 'fs:satoshi@300,301,400,500,700,900'
+  };
+  /* Type presets: the headline font (keywords, names, titles, big numbers) with its weight, width, capitals and
+     size, plus the text font that goes with it. One click on the board sets them all. */
+  const TYPE = {
+    archivo: { label: 'Archivo Expanded', display: 'Archivo', displayWeight: 800, displayItalic: 0, displayWidth: 125, displayCaps: 1, displayTrack: 0, displayScale: .8, sans: 'Archivo', serif: 'Archivo' },
+    clash: { label: 'Clash Display', display: 'Clash Display', displayWeight: 700, displayItalic: 0, displayWidth: 100, displayCaps: 1, displayTrack: 0, displayScale: .95, sans: 'General Sans', serif: 'General Sans' },
+    montserrat: { label: 'Montserrat', display: 'Montserrat', displayWeight: 800, displayItalic: 0, displayWidth: 100, displayCaps: 1, displayTrack: -.01, displayScale: .9, sans: 'Montserrat', serif: 'Montserrat' },
+    panchang: { label: 'Panchang', display: 'Panchang', displayWeight: 800, displayItalic: 0, displayWidth: 100, displayCaps: 1, displayTrack: 0, displayScale: .68, sans: 'Satoshi', serif: 'Satoshi' },
+    serif: { label: 'Serif italic (first look)', display: 'Newsreader', displayWeight: 500, displayItalic: 1, displayWidth: 100, displayCaps: 0, displayTrack: -.03, displayScale: 1, sans: 'DM Sans', serif: 'Newsreader' }
   };
   const loaded = new Map(); // font name -> promise that its stylesheet has loaded
   const loadFont = name => {
     if (loaded.has(name) || !FONT_URL[name]) return;
     const l = document.createElement('link');
     l.rel = 'stylesheet';
-    l.href = 'https://fonts.googleapis.com/css2?family=' + FONT_URL[name] + '&display=block';
+    const u = FONT_URL[name];
+    l.href = u.startsWith('fs:') ? 'https://api.fontshare.com/v2/css?f[]=' + u.slice(3) + '&display=block' : 'https://fonts.googleapis.com/css2?family=' + u + '&display=block';
     loaded.set(name, new Promise(r => { l.onload = l.onerror = r; setTimeout(r, 4000) }));
     document.head.appendChild(l);
   };
   const FALLBACK = { serif: ",Georgia,'Times New Roman',serif", sans: ',system-ui,sans-serif', mono: ',ui-monospace,Menlo,monospace' };
   function applyTokens(root = document.documentElement, T0 = T) {
     const T = T0;
-    ['serif', 'sans', 'mono'].forEach(f => loadFont(T[f]));
+    ['serif', 'sans', 'mono', 'display'].forEach(f => loadFont(T[f]));
     const s = root.style;
     const px = ['keywordSize', 'lineSize', 'headSize', 'radius', 'stroke'];
     for (const [k, v] of Object.entries(T)) {
@@ -55,12 +72,22 @@
     s.setProperty('--serif', `'${T.serif}'${FALLBACK.serif}`);
     s.setProperty('--sans', `'${T.sans}'${FALLBACK.sans}`);
     s.setProperty('--mono', `'${T.mono}'${FALLBACK.mono}`);
+    // headline role
+    s.setProperty('--display', `'${T.display || T.serif}'${T.displayItalic ? FALLBACK.serif : FALLBACK.sans}`);
+    s.setProperty('--dW', T.displayWeight ?? 500);
+    s.setProperty('--dS', T.displayItalic ? 'italic' : 'normal');
+    s.setProperty('--dX', (T.displayWidth ?? 100) + '%');
+    s.setProperty('--dCase', T.displayCaps ? 'uppercase' : 'none');
+    s.setProperty('--dTrack', (T.displayTrack ?? -.03) + 'em');
+    s.setProperty('--dScale', T.displayScale ?? 1);
+    s.setProperty('--dWord', T.displayCaps ? '.14em' : '-.06em');   // capitals need a wider gap between words
     s.setProperty('--vignette', T.vignette);
     s.setProperty('--grain', T.grain);
     s.setProperty('--blur', T.blur ?? 1);
   }
   // wait for the font stylesheets first: document.fonts.load resolves at once when no @font-face matches yet
-  const fontsReady = () => Promise.all([T.serif, T.sans, T.mono].map(f => loaded.get(f))).then(() => Promise.all([
+  const fontsReady = () => Promise.all([T.serif, T.sans, T.mono, T.display].map(f => loaded.get(f))).then(() => Promise.all([
+    `${T.displayItalic ? 'italic' : 'normal'} ${T.displayWeight || 500} 100px '${T.display || T.serif}'`, `italic 300 40px '${T.sans}'`, `700 40px '${T.sans}'`,
     `italic 500 100px '${T.serif}'`, `400 100px '${T.serif}'`, `500 40px '${T.sans}'`, `400 40px '${T.sans}'`, `400 22px '${T.mono}'`
   ].map(f => document.fonts.load(f).catch(() => null)))).then(() => document.fonts.ready);
 
@@ -340,5 +367,5 @@
   const save = () => store.set('tokens', JSON.stringify(T));
   const reset = () => { for (const k in T) delete T[k]; Object.assign(T, DEF); store.del('tokens') };
 
-  window.WP = { SFX, SOUNDS, dedupe, KIT, playCues, T, DEF, reg, add, render, seek, seekAsync, applyTokens, fontsReady, load, save, reset, setFootage, setMatte, media, store, defaults, FONTS: Object.keys(FONT_URL), H, E, EI };
+  window.WP = { TYPE, SFX, SOUNDS, dedupe, KIT, playCues, T, DEF, reg, add, render, seek, seekAsync, applyTokens, fontsReady, load, save, reset, setFootage, setMatte, media, store, defaults, FONTS: Object.keys(FONT_URL), H, E, EI };
 })();

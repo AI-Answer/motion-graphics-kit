@@ -33,7 +33,7 @@
 .wp-vs .half.sb{background:radial-gradient(42% 36% at 50% 52%,#d9cdbf,#d9cdbf00 70%),linear-gradient(#ece5dc,#e3d9cc 72%,#cbbba8 72.4%,#d8cab8)}
 .wp-vs .half.sb.b{background:radial-gradient(38% 34% at 50% 48%,#d0d3d2,#d0d3d200 70%),linear-gradient(#e9e6e0,#e0dcd4 72%,#c4bcb0 72.4%,#d4cdc2)}
 .wp-vs .dv{position:absolute;left:-2px;top:0;width:4px;height:1080px;background:var(--ink)}
-.wp-vs .vw{position:absolute;left:0;width:1920px;text-align:center;font:italic 500 257px/1 var(--serif);color:var(--ink);letter-spacing:-.04em;white-space:nowrap}`,
+.wp-vs .vw{position:absolute;left:0;width:1920px;text-align:center;font:var(--dS) var(--dW) calc(257px * var(--dScale))/1 var(--display);font-stretch:var(--dX);text-transform:var(--dCase);color:var(--ink);letter-spacing:var(--dTrack);white-space:nowrap}`,
     build(g, d, h) {
       const L = media(h, g, d.l, 'half hl');
       const R = media(h, g, d.r, 'half hr b');

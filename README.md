@@ -332,7 +332,19 @@ Rules for sound:
 
 ## Fonts
 
-The reference seems to use custom fonts. The kit uses the closest free fonts from Google Fonts: Newsreader, DM Sans and JetBrains Mono. You can swap them on the board.
+Headlines (keywords, names, titles, big numbers) use the **headline font**. Lines, tags and labels use the **text font**. A **type preset** sets both, with the headline weight, width, capitals and size. Pick one under Type on the board, or set `type` and the `display…` tokens in `tokens.js`. One graphic can use its own preset under "This graphic only".
+
+| Preset | Headline | Text font |
+|---|---|---|
+| `archivo` (default) | Archivo Expanded, 800, capitals | Archivo |
+| `clash` | Clash Display, 700, capitals | General Sans |
+| `montserrat` | Montserrat, 800, capitals | Montserrat |
+| `panchang` | Panchang, 800, capitals | Satoshi |
+| `serif` | Newsreader italic (the first look) | DM Sans |
+
+- All are free for commercial use, video included. Archivo and Montserrat load from Google Fonts. Clash Display, General Sans, Panchang and Satoshi load from Fontshare (ITF Free Font License).
+- Capitals need less size and a wider gap between words: `displayScale` sets the size, and the gap widens by itself.
+- To add a font, add it to `FONT_URL` in `kit.js` (Google Fonts name, or `fs:<fontshare-slug>@<weights>`), then add a preset to `TYPE`.
 
 ## Catalog
 

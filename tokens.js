@@ -15,8 +15,16 @@ window.WP_TOKENS = {
   strike: '#AA0000',      // hand-drawn crosses
   dark: '#1A1918',        // dark frames (viewfinder, screen surround)
   // type
-  serif: 'Newsreader',
-  sans: 'DM Sans',
+  type: 'archivo',        // type preset (kit.js TYPE): archivo, clash, montserrat, panchang, serif
+  display: 'Archivo',     // headline font: keywords, names, titles, big numbers
+  displayWeight: 800,
+  displayItalic: 0,       // 1 = italic headlines
+  displayWidth: 125,      // % width, for fonts with a width axis (Archivo: 62 to 125)
+  displayCaps: 1,         // 1 = headlines in capitals
+  displayTrack: 0,        // letter spacing, em
+  displayScale: 0.8,      // headline sizes are multiplied by this (wide capitals need less size)
+  serif: 'Archivo',       // second text font: labels and quotes on cards
+  sans: 'Archivo',        // text font: lines, tags, labels
   mono: 'JetBrains Mono',
   keywordSize: 137,       // keyword and number size, px at 1920x1080
   lineSize: 40,           // caption line size

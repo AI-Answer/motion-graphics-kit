@@ -50,7 +50,7 @@ WP.add({
   ],
   css: `.wp-title .bgi{position:absolute;inset:0;background-size:cover;background-position:center;visibility:hidden}
 .wp-title .bgi canvas{position:absolute;inset:0;width:1920px;height:1080px}
-.wp-title .q{position:absolute;left:0;width:1920px;text-align:center;font:500 calc(var(--headSize) * 1.21)/1.13 var(--serif);letter-spacing:-.01em}
+.wp-title .q{position:absolute;left:0;width:1920px;text-align:center;font:var(--dS) var(--dW) calc(var(--headSize) * 1.21 * var(--dScale))/1.13 var(--display);font-stretch:var(--dX);text-transform:var(--dCase);letter-spacing:var(--dTrack);word-spacing:var(--dWord)}
 .wp-title .t{position:absolute;left:0;width:1924px;text-align:center}
 .wp-title .s{position:absolute;left:0;width:1924px;text-align:center;line-height:48px;white-space:nowrap}`,
   build(g, d, h) {
