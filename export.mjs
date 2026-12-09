@@ -1,20 +1,37 @@
 // Export one graphic as a video file for your editor.
 //   node export.mjs '<beat JSON>' out.mov [fps]
 //   node export.mjs beat.json out.mov 30
+//   node export.mjs my-clip.sequence.json#2 out.mov   graphic 2 of a sequence, synced to your words, on your clip
 // Graphics that sit over footage export with a transparent background (ProRes 4444, alpha).
 // Full-screen cards and scenes export opaque. A cues file (out.cues.json) lists the sound-effect times in ms.
 // Scenes use your footage and cutout: add "footage": "/path/clip.mp4" and "matte": "/path/cutout.mov" to the beat.
 // Any field that is a path to a file on this computer (logos, screenshots) is served to the page.
+// "@logo:Name" and "@photo:Name" are fetched by name first (assets.mjs).
 // Needs Google Chrome and ffmpeg. Uses your saved style if you pass "tokens" in the beat.
 import { spawn, spawnSync } from 'node:child_process';
 import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { mapRefs } from './assets.mjs';
 
 const [beatArg, out = 'graphic.mov', fpsArg] = process.argv.slice(2);
 if (!beatArg) { console.log("usage: node export.mjs '<beat JSON>' out.mov [fps]"); process.exit(1) }
-const beat = JSON.parse(fs.existsSync(beatArg) ? fs.readFileSync(beatArg, 'utf8') : beatArg);
+// one graphic of a sequence: its beat with footage, start, sync and exit filled from the words
+async function fromSequence(arg) {
+  const [file, n] = arg.split('#'), dir = path.dirname(path.resolve(file)), seq = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const abs = v => v && (path.isAbsolute(v) ? v : path.join(dir, v));
+  await import('./seqlib.js');
+  const words = JSON.parse(fs.readFileSync(abs(seq.words), 'utf8'));
+  const { beats, problems } = globalThis.WPSEQ.resolve(seq, words);
+  problems.forEach(p => console.log('sequence: ' + p));
+  const b = beats.find(x => x.i === (+n || 1) - 1);
+  if (!b) { console.log(`no graphic ${n} in ${file}`); process.exit(1) }
+  return Object.assign(b.beat, { footage: abs(seq.video) });
+}
+const raw = /\.json#\d+$/.test(beatArg) ? await fromSequence(beatArg) : JSON.parse(fs.existsSync(beatArg) ? fs.readFileSync(beatArg, 'utf8') : beatArg);
+const { beat, missing } = await mapRefs(raw);
+missing.forEach(m => console.log('asset not found, the graphic uses a letter instead: ' + m));
 const root = path.dirname(new URL(import.meta.url).pathname);
 const localPath = v => { const f = v.startsWith('file://') ? decodeURIComponent(new URL(v).pathname) : v.replace(/^~(?=\/)/, os.homedir()); return path.isAbsolute(f) && fs.existsSync(f) && fs.statSync(f).isFile() ? f : null };
 // frame rate: the one you give, else your footage's own (so no frame repeats or drops in the edit), else 30

@@ -46,6 +46,47 @@ The sequence preview plays your clip with the graphics on top. Each graphic star
 4. Open http://localhost:4530. Space plays and pauses. Click a graphic, a word or the track to jump there.
 5. Edit the sequence file and reload the page to see the change. Words that are not found show as a warning at the top. The preview never guesses a time.
 
+### Real logos and people, by name
+
+Do not look for files. Write what to show, and the kit fetches it:
+
+| Write | You get | From |
+|---|---|---|
+| `@logo:Anthropic` | the brand's mark | lobe-icons (AI brands), then simple-icons (3,000+ brands), then the logo on Wikidata |
+| `@logo:Higgsfield (higgsfield.ai)` | the same, and when no library has the brand, the app icon from its own site | the brand's site |
+| `@photo:Jack Ma` | a photo of the person, cut out with a white outline ready, head and shoulders | Wikimedia Commons (licensed photos), cut out on this computer with macOS Vision |
+| `@image:Alibaba Group` | the main photo of a thing or place, as is | Wikimedia Commons |
+
+- Use a Wikidata id when a name is ambiguous: `@photo:Q1137062`.
+- Files are fetched once into `library/` with `library/index.json` (source, licence, credit line). Every later video reuses them.
+- `node assets.mjs my-clip.sequence.json` fetches everything a sequence names and writes `my-clip.credits.txt`. Paste it into the video description: CC BY photos require the credit.
+- The preview and the export resolve names by themselves. When nothing is found, the preview shows a warning and the graphic shows the first letter instead.
+- Cutouts need macOS 14 or later. On other systems, give a PNG path.
+
+### Editor rules: what to show for what is said (for the agent)
+
+Write the sequence like an editor who listened to the whole clip, not like a tool that tags every noun.
+
+1. Read the whole transcript first. Mark what the clip is about: the people, companies and products it names, the numbers, the comparisons and the one sentence that is the point.
+2. Show what is named, when it is named. The graphic's main moment lands on the word (`sync`).
+3. Pick the graphic by what is said:
+
+   | What is said | Graphic |
+   |---|---|
+   | A person the next few seconds are about | `person`, `@photo:Full Name`, their company as `@logo:` in the tag |
+   | A company, product or model being introduced | `reveal`, `@logo:Name`, the line is what it is in the speaker's words |
+   | A number against another number | `reveal` with compare rows, the result lands on the word that states the difference |
+   | Several items in a row | `orbit` or `float` |
+   | Two options side by side | `split` |
+   | The sentence that is the point of the section | `focus` |
+   | A dry joke about a person | `person` with mode `deadpan`; the note is the speaker's own words |
+
+4. Not every name. A name said once in passing gets nothing. A name the next 5 seconds are about gets a graphic.
+5. Leave the speaker clean. At most one graphic every 6 to 10 seconds, and at least 2 seconds of clean footage between two graphics.
+6. Words on screen come from the transcript, shortened. Never invent a line, a number or a role. Leave a field empty when the speaker did not say it and it is not a plain fact about the person (for example their company).
+7. Every beat has a `why`: what is said, and why this graphic shows it.
+8. Names, not paths: `@logo:`, `@photo:`. When a lookup fails, use the parent brand (`@logo:ByteDance` for Seedance) or leave the logo empty.
+
 To export one graphic of the sequence, copy its `beat` and add `"footage"` (your clip), `"footStart"` (the graphic's start in ms), `"sync"` and `"out"` as ms from that start. Then run `export.mjs`.
 
 ## Files

@@ -79,6 +79,7 @@ aside{display:flex;flex-direction:column;gap:10px;max-height:calc(100vh - 110px)
   try { seq = await (await fetch('/_seq.json', { cache: 'no-store' })).json() } catch (e) { problem('Open this page through: node preview.mjs my-clip.sequence.json'); return }
   if (seq.error) { problem('The sequence file could not be read: ' + seq.error); return }
   $('name').textContent = seq.name;
+  (seq.missing || []).forEach(m => problem('Asset not found (the graphic shows a letter instead): ' + m));
   if (seq.videoMissing) problem(`Clip not found: ${seq.videoMissing}`);
   if (seq.wordsMissing) problem(`Words not found: ${seq.wordsMissing}. Run: node transcribe.mjs <your clip>`);
   const words = seq.words || [];

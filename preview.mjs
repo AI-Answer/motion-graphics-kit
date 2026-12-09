@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
+import { mapRefs } from './assets.mjs';
 
 const [seqArg, portArg = '4530'] = process.argv.slice(2);
 if (!seqArg || !fs.existsSync(seqArg)) { console.log('usage: node preview.mjs my-clip.sequence.json [port]'); process.exit(1) }
@@ -22,21 +23,23 @@ const local = v => {
 };
 const serve = f => { let i = MEDIA.indexOf(f); if (i < 0) { MEDIA.push(f); i = MEDIA.length - 1 } return `/_m/${i}${path.extname(f).toLowerCase()}` };
 const mapStr = v => { const f = local(v); if (f) return serve(f); if (typeof v === 'string' && v.includes('|')) return v.split('\n').map(l => l.split('|').map(p => { const g = local(p); return g ? ` ${serve(g)} ` : p }).join('|')).join('\n'); return v };
-const readSeq = () => {
+// "@logo:Name" / "@photo:Name" are fetched by name (cached in library/), then served like any local file
+const readSeq = async () => {
+  const seq = JSON.parse(fs.readFileSync(seqPath, 'utf8')), missing = [];
+  for (const b of seq.beats || []) { const r = await mapRefs(b.beat); b.beat = r.beat; missing.push(...r.missing) }
   MEDIA = [];
-  const seq = JSON.parse(fs.readFileSync(seqPath, 'utf8'));
   const wf = local(seq.words);
   const words = wf ? JSON.parse(fs.readFileSync(wf, 'utf8')) : [];
   const video = local(seq.video);
   const beats = (seq.beats || []).map(b => Object.assign({}, b, { beat: Object.fromEntries(Object.entries(b.beat || {}).map(([k, v]) => [k, mapStr(v)])) }));
-  return { name: path.basename(seqPath), video: video ? serve(video) : null, videoMissing: !video ? seq.video : null, words, wordsMissing: !wf ? seq.words : null, beats };
+  return { missing: [...new Set(missing)], name: path.basename(seqPath), video: video ? serve(video) : null, videoMissing: !video ? seq.video : null, words, wordsMissing: !wf ? seq.words : null, beats };
 };
 
-http.createServer((q, s) => {
+http.createServer(async (q, s) => {
   const u = decodeURIComponent(q.url.split(/[?#]/)[0]);
   if (u === '/') { s.writeHead(302, { location: '/sequence.html' }); return s.end() }
   if (u === '/_seq.json') {
-    try { const j = JSON.stringify(readSeq()); s.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); return s.end(j) }
+    try { const j = JSON.stringify(await readSeq()); s.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); return s.end(j) }
     catch (e) { s.writeHead(500, { 'content-type': 'application/json' }); return s.end(JSON.stringify({ error: e.message })) }
   }
   const m = /^\/_m\/(\d+)/.exec(u), f = m ? MEDIA[+m[1]] : path.join(root, u);

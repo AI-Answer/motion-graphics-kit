@@ -2,4 +2,5 @@
 *.mov
 *.mp3
 .DS_Store
+library/
 node_modules/

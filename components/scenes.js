@@ -250,3 +250,108 @@ WP.add({
     return S.run(end);
   }
 });
+
+WP.add({
+  id: 'person', name: 'Person cutout', group: 'scene', over: 'scene',
+  moments: ['person', 'name', 'note'],   // beat.sync keys: when each lands, in ms from the beat start
+  use: 'Shows a real person you mention (a founder, a CEO, a creator). One side of your footage blurs, the person rises in from the bottom edge as a cutout with a white sticker outline and a soft shadow, sways gently, and a name tag lands on the word you say the name on. Mode "deadpan" is for a joke told straight: the person tilts a little, nods once on the name, the tag lands a beat late, and an optional short note (your words) points at them. Photo: "@photo:Full Name" fetches and cuts out a licensed photo by itself.',
+  fields: [
+    { k: 'photo', label: 'Photo: @photo:Full Name, or a cutout PNG', def: '' },
+    { k: 'name', label: 'Name', def: 'Full name' },
+    { k: 'role', label: 'Who they are (empty = none)', def: 'role, company' },
+    { k: 'logo', label: 'Company logo: @logo:Company, or a URL (empty = none)', def: '' },
+    { k: 'side', label: 'Side (this side blurs)', def: 'right', options: ['right', 'left'] },
+    { k: 'edge', label: 'Blur covers (% of the width, from that side)', def: '42' },
+    { k: 'mode', label: 'Mode', def: 'normal', options: ['normal', 'deadpan'] },
+    { k: 'note', label: 'Deadpan note (your words, empty = none)', def: '' }
+  ],
+  css: `.wp-person .pp{position:absolute;left:0;top:0}
+.wp-person .ps{position:absolute;left:0;top:0;transform-origin:50% 100%}
+.wp-person .pi{position:absolute;left:0;top:0;display:block;filter:drop-shadow(5px 0 0 #fff) drop-shadow(-5px 0 0 #fff) drop-shadow(0 5px 0 #fff) drop-shadow(0 -5px 0 #fff) drop-shadow(0 24px 36px rgba(0,0,0,.45))}
+.wp-person .pi.nophoto{width:520px;height:640px;border-radius:260px 260px 0 0;background:linear-gradient(160deg,#3a322c,#1b1715);display:grid;place-items:center;font:600 220px/1 var(--serif);color:rgba(255,255,255,.5)}
+.wp-person .tag{position:absolute;display:flex;align-items:center;gap:18px;padding:16px 30px 16px 18px;border-radius:24px;background:rgba(18,15,13,.62);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.18),0 18px 40px rgba(0,0,0,.35);backdrop-filter:blur(calc(14px * var(--blur)));white-space:nowrap}
+.wp-person .tag.nologo{padding-left:30px}
+.wp-person .tag .wp-tile{position:relative;left:0!important;top:0!important;flex:none}
+.wp-person .tag b{display:block;font:600 48px/1.1 var(--sans);color:#fff;letter-spacing:-.01em}
+.wp-person .tag i{display:block;font:400 30px/1.25 var(--sans);font-style:normal;color:rgba(255,255,255,.68);margin-top:4px}
+.wp-person .nt{position:absolute;font:italic 400 60px/1.1 var(--serif);color:#fff;text-shadow:0 2px 18px rgba(0,0,0,.5);max-width:420px}
+.wp-person .ar{position:absolute;overflow:visible}
+.wp-person .ar path{fill:none;stroke:#fff;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}`,
+  build(g, d, h) {
+    const right = d.side !== 'left', dead = d.mode === 'deadpan';
+    const edge = Math.min(65, Math.max(28, +d.edge || 42)), span = 1920 * edge / 100;
+    const cx = right ? 1920 - span / 2 : span / 2;
+    const S = h.scene(g);
+    const W = S.layer(1500, '', { maxBlur: 2 }), P = S.layer(0), F = S.layer(-140), C = S.layer(0);
+    h.world(W, { dur: 9000 });
+    const p = h.plate(P, C);
+    h.veil(p, { region: right ? 'right' : 'left', edge, blur: 24, darken: .4, at: 40, dur: 380 });
+    S.start({ focus: -140 }).move(0, { z: 50 }, 1800, WP.E);
+
+    // size by the face (about 190 px, its top at 300 px), so every photo reads the same size whatever its crop.
+    // A bust that ends above the frame's bottom edge fades out there instead of showing a hard cut.
+    let fi = null; try { fi = d.photoFace ? JSON.parse(d.photoFace) : null } catch (e) { }
+    let sc, w, ht, left, top, fade = 0;
+    if (fi && fi.face && fi.face.h > 0) {
+      const faceTop = 300;
+      sc = 190 / fi.face.h;
+      w = fi.w * sc; ht = fi.h * sc;
+      left = cx - (fi.face.x + fi.face.w / 2) * sc; top = faceTop - fi.face.y * sc;
+      if (top + ht < 1100) fade = Math.min(.4, 260 / ht);
+    } else { ht = 760; w = null; left = cx - 280; top = 1080 + 20 - ht }
+    const pp = h.el('div', 'pp', F), ps = h.el('div', 'ps', pp);
+    const photo = String(d.photo || '').trim();
+    let pi;
+    if (photo) {
+      pi = h.el('img', 'pi', ps); pi.src = photo; pi.alt = d.name;
+      pi.style.height = ht + 'px'; if (w) pi.style.width = w + 'px';
+      if (!w) pi.addEventListener('load', () => { const ww = pi.naturalWidth * ht / pi.naturalHeight; pp.style.left = (cx - ww / 2) + 'px'; ps.style.width = ww + 'px' }, { once: true });
+    } else { pi = h.el('div', 'pi nophoto', ps, String(d.name || '?').trim().charAt(0).toUpperCase()); w = 520; ht = 640; left = cx - 260; top = 1080 - 620 }
+    Object.assign(pp.style, { left: left + 'px', top: top + 'px' });
+    Object.assign(ps.style, { width: (w || 600) + 'px', height: ht + 'px' });
+    pi.style.transformOrigin = '50% 40%';
+    if (fade) ps.style.webkitMaskImage = ps.style.maskImage = `linear-gradient(180deg,#000 ${(100 - fade * 100).toFixed(0)}%,transparent 100%)`;
+
+    // the person rises in from below the frame and settles (no bounce)
+    const t0 = Math.max(0, h.at('person', 200) - 120);
+    h.A(pp, [{ transform: 'translateY(340px)', opacity: 0 }, { transform: 'translateY(0)', opacity: 1, offset: .35 }, { transform: 'none', opacity: 1 }], 520, t0, 'cubic-bezier(.2,.9,.25,1)');
+    h.sfx('swish', t0);
+    // idle sway about the bottom edge; deadpan rests at a slight tilt
+    const rest = dead ? (right ? -2.2 : 2.2) : 0, amp = 1.1;
+    h.A(ps, [{ rotate: rest + 'deg' }, { rotate: (rest + amp) + 'deg' }, { rotate: (rest - amp) + 'deg' }, { rotate: rest + 'deg' }], 3800, t0 + 300, 'ease-in-out', 'none').effect.updateTiming({ iterations: Infinity });
+
+    // name tag: lands on the name; deadpan lands a beat late and the person nods once first
+    const tName = Math.max(t0 + 380, h.at('name', t0 + 520) - 80);
+    if (dead) h.A(pi, [{ rotate: '0deg' }, { rotate: (right ? 4 : -4) + 'deg', offset: .4 }, { rotate: '0deg' }], 420, tName, 'ease-in-out');
+    const tg = h.el('div', 'tag', F), logo = String(d.logo || '').trim();
+    if (logo) h.tile(tg, { x: 0, y: 0, size: 84, img: logo, name: d.role || d.name }); else tg.classList.add('nologo');
+    const tx = h.el('div', '', tg); h.el('b', '', tx, String(d.name || '').trim());
+    if (String(d.role || '').trim()) h.el('i', '', tx, String(d.role).trim());
+    tg.style.top = (fi && fi.face ? Math.min(850, 300 + 190 * 1.45) : 820) + 'px'; tg.style.left = '0px';
+    const tw = tg.offsetWidth || 420;
+    tg.style.left = Math.min(1920 - tw - 50, Math.max(50, cx - tw / 2)) + 'px';
+    const tTag = tName + (dead ? 320 : 0);
+    h.A(tg, [{ opacity: 0, transform: 'translateY(26px) scale(.96)' }, { opacity: 1, transform: 'none' }], 300, tTag, WP.E);
+    h.sfx('pop', tTag + 40);
+    let end = tTag + 300;
+
+    // deadpan note: your short line beside the head, with a hand-drawn arrow toward the face
+    if (dead && String(d.note || '').trim()) {
+      const faceY = fi && fi.face ? top + (fi.face.y + fi.face.h * .45) * sc : top + 200;
+      const faceEdge = fi && fi.face ? left + (right ? fi.face.x : fi.face.x + fi.face.w) * sc : cx;
+      const nt = h.el('div', 'nt', F, String(d.note).trim());
+      const ny = Math.max(90, faceY - 150), nx = right ? faceEdge - 560 : faceEdge + 150;
+      Object.assign(nt.style, { left: Math.max(40, nx) + 'px', top: ny + 'px', textAlign: right ? 'right' : 'left', width: '420px' });
+      const ar = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); ar.setAttribute('class', 'ar'); ar.setAttribute('width', '10'); ar.setAttribute('height', '10');
+      const ax = right ? Math.max(40, nx) + 430 : Math.max(40, nx) - 20, ay = ny + 40, bx = faceEdge + (right ? -10 : 10), by = faceY + 10;
+      ar.style.left = '0px'; ar.style.top = '0px';
+      ar.innerHTML = `<path pathLength="1" d="M${ax} ${ay} Q ${(ax + bx) / 2 + (right ? 10 : -10)} ${ay + 60}, ${bx} ${by}"/><path pathLength="1" d="M${bx + (right ? -18 : 18)} ${by - 12} L ${bx} ${by} L ${bx + (right ? -22 : 22)} ${by + 10}"/>`;
+      F.appendChild(ar);
+      const tn = Math.max(tTag + 450, h.at('note', 0) - 80);
+      end = h.wordsIn(nt, String(d.note).trim(), tn, 80);
+      ar.querySelectorAll('path').forEach((pa, i) => h.A(pa, [{ strokeDasharray: '0 1' }, { strokeDasharray: '1 0' }], i ? 160 : 340, end - 100 + i * 300, WP.E));
+      end += 500;
+    }
+    return S.run(end + 1500);
+  }
+});
