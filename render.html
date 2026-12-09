@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Warm paper graphic</title>
+<meta name="claude:search" content="Full-size 1920x1080 render of one warm paper motion graphic from a JSON beat in the address.">
+<link rel="stylesheet" href="kit.css">
+<style>
+html,body{margin:0;background:#000;overflow:hidden}
+body.clear{background:transparent}
+.wp-stage{transform:scale(var(--s,1))}
+#err{position:fixed;inset:0;display:grid;place-items:center;color:#fff;font:20px system-ui;padding:40px;text-align:center}
+</style>
+</head>
+<body>
+<div class="wp-stage" id="s"></div>
+<script src="tokens.js"></script>
+<script src="kit.js"></script>
+<script src="components/core.js"></script>
+<script src="components/captions.js"></script>
+<script src="components/cards.js"></script>
+<script src="components/frames.js"></script>
+<script src="components/camera.js"></script>
+<script>
+/* render.html#<url-encoded JSON beat>
+   beat: {"type":"keyword","k":"Saving you","s":"time and money"} plus optional "tokens":{...} overrides.
+   query: ?t=<ms> freezes the graphic at that time (frame capture), ?clear=1 drops the stand-in footage
+   and makes the page transparent (overlay export), ?saved=1 uses the style saved by the board. */
+{
+  const q = new URLSearchParams(location.search), s = document.getElementById('s');
+  const fail = m => { document.body.insertAdjacentHTML('beforeend', '<div id="err"></div>'); document.getElementById('err').textContent = m };
+  let beat;
+  try { beat = JSON.parse(decodeURIComponent(location.hash.slice(1)) || '{"type":"keyword"}') } catch (e) { fail('The beat after # is not valid JSON.') }
+  if (beat) {
+    if (q.get('saved')) WP.load();
+    if (beat.tokens) Object.assign(WP.T, beat.tokens);
+    WP.applyTokens();
+    if (q.get('clear')) { document.body.classList.add('clear'); document.documentElement.style.background = 'transparent' }
+    const fit = () => s.style.setProperty('--s', Math.min(innerWidth / 1920, innerHeight / 1080));
+    fit(); addEventListener('resize', fit);
+    WP.fontsReady().then(() => {
+      try {
+        const r = WP.render(s, beat, { transparent: !!q.get('clear') });
+        document.title = r.comp.name;
+        window.WP_END = r.end;
+        window.WP_CUES = r.cues;
+        if (q.has('t')) WP.seek(s, +q.get('t'));
+        document.body.dataset.end = Math.round(r.end);
+        document.body.dataset.ready = 1;
+      } catch (e) { fail(e.message) }
+    });
+  }
+}
+</script>
+</body>
+</html>

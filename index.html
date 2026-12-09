@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Warm paper style kit</title>
+<meta name="claude:search" content="A motion graphics style kit for talking-head YouTube videos: warm paper editorial look with orange serif italic keywords, paper cards, comparison tables, flow diagrams, subscribe pills, screen focus, viewfinder and camera push-ins. Tweak colours, fonts, sizes, motion and camera live, write your own text in every graphic, and copy the decided style.">
+<link rel="stylesheet" href="kit.css">
+<style>
+/* VOICE: a motion designer's style bench; the chrome stays quiet and warm so the graphics carry the page
+   IDEA: one desk with the style dials on the left and every graphic on its own monitor
+   PICTURE: 1920x1080 stages scaled into 16:9 frames
+   COLOUR and TYPE: warm near-black chrome, the kit's own accent, the kit's own sans
+   LAYOUT: sticky dial panel left (top on phones), groups of graphics right */
+:root{color-scheme:dark;--bg:#151312;--panel:#1e1b19;--line:#322d2a;--txt:#f2ece6;--mute:#a69c94}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.5 var(--sans);overflow-x:clip}
+a{color:var(--txt)}
+.app{display:grid;grid-template-columns:330px minmax(0,1fr);min-height:100vh}
+aside{position:sticky;top:0;height:100vh;overflow:auto;border-right:1px solid var(--line);background:var(--panel);padding:22px 20px 40px}
+main{padding:28px clamp(16px,3vw,44px) 80px;max-width:1500px}
+h1{font:italic 500 40px/1 var(--serif);color:var(--accent);margin:0 0 8px;letter-spacing:-.02em}
+h2{font:400 30px/1.1 var(--serif);margin:46px 0 6px;letter-spacing:-.01em}
+h3{font:500 18px/1.2 var(--sans);margin:0}
+p{color:var(--mute);margin:0 0 10px;max-width:72ch}
+.lead{font-size:16px}
+details{border-top:1px solid var(--line);padding:12px 0}
+summary{font:500 14px var(--sans);cursor:pointer;min-height:32px;display:flex;align-items:center;letter-spacing:.04em;text-transform:uppercase;color:var(--mute)}
+.tok{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 10px;margin:8px 0;font-size:13px;color:var(--mute)}
+.tok input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--accent);height:24px}
+.tok output{font-variant-numeric:tabular-nums;color:var(--txt)}
+.tok input[type=color]{width:44px;height:32px;border:1px solid var(--line);border-radius:8px;background:none;padding:2px}
+select,input[type=text],textarea{font:14px/1.4 var(--sans);color:var(--txt);background:#141210;border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:40px;width:100%}
+.tok select{grid-column:1/-1}
+textarea{resize:vertical}
+button,.btn{font:500 14px var(--sans);color:#1b1614;background:var(--accent);border:0;border-radius:8px;min-height:40px;padding:0 14px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+button.q,.btn.q{background:none;color:var(--txt);border:1px solid var(--line)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible,a:focus-visible{outline:2px solid var(--txt);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,560px),1fr));gap:28px;margin-top:18px}
+.cmp{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.frame{position:relative;aspect-ratio:16/9;overflow:hidden;background:#000}
+.frame .wp-stage{transform:scale(var(--s,.3))}
+.cmp-b{padding:14px 16px 16px}
+.cmp-b p{font-size:14px;margin:4px 0 10px}
+.fields{display:grid;gap:8px}
+.fields label{display:grid;gap:3px;font-size:12px;color:var(--mute)}
+.id{font:12px var(--mono);color:var(--mute)}
+dialog{background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:14px;width:min(720px,92vw);padding:20px}
+dialog::backdrop{background:#000a}
+dialog textarea{height:50vh;font:12px/1.5 var(--mono)}
+.note{font-size:13px}
+@media (max-width:900px){.app{grid-template-columns:1fr}aside{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line)}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside aria-label="Style controls">
+  <h1>Warm paper</h1>
+  <p class="note">Every dial changes every graphic. Changes stay in this browser until you copy the style.</p>
+  <div class="row">
+    <button id="export">Copy style</button>
+    <button class="q" id="reset">Reset</button>
+  </div>
+  <div id="dials"></div>
+  <details open>
+    <summary>Footage</summary>
+    <p class="note">Graphics over footage use a stand-in room. Pick your own clip or still to see them over it. It stays on this device.</p>
+    <label class="tok">Your footage <input type="file" id="foot" accept="image/*,video/*"></label>
+    <label class="tok" style="grid-template-columns:auto 1fr"><input type="checkbox" id="slow"> Slow motion (4×)</label>
+    <label class="tok" style="grid-template-columns:auto 1fr"><input type="checkbox" id="snd"> Sound cues on Replay</label>
+    <p class="note">The sounds are simple synthesized stand-ins that mark where a pop, whoosh, click or paper sound goes. Use real library sounds in the edit.</p>
+  </details>
+</aside>
+<main>
+  <h2 style="margin-top:0">A style, not a template</h2>
+  <p class="lead">Every graphic here is a component: give it your words and it builds itself in this style. Write new content in the fields, or have an agent write a beat in JSON and open it full size. The rules for agents are in <code>motion-graphics/warm-paper/README.md</code>.</p>
+  <div id="groups"></div>
+</main>
+</div>
+<dialog id="dlg" aria-labelledby="dlg-t">
+  <h3 id="dlg-t">Your style</h3>
+  <p class="note">Paste this to Claude, or over the contents of <code>tokens.js</code>, to make it the default.</p>
+  <textarea id="dlg-x" readonly></textarea>
+  <div class="row"><button id="dlg-c">Copy</button><button class="q" id="dlg-close">Close</button></div>
+</dialog>
+
+<script src="tokens.js"></script>
+<script src="kit.js"></script>
+<script src="components/core.js"></script>
+<script src="components/captions.js"></script>
+<script src="components/cards.js"></script>
+<script src="components/frames.js"></script>
+<script src="components/camera.js"></script>
+<script>
+{
+const {T} = WP;
+WP.load(); WP.applyTokens();
+const DIALS = [
+  ['Colour', [['accent','Accent'],['accentFill','Accent fill'],['ink','Ink on paper'],['onFootage','Text on footage'],['paper','Page'],['cream','Textured page'],['card','Card'],['rule','Rule'],['ruleStrong','Strong rule'],['muted','Muted text'],['strike','Cross-out'],['dark','Dark frame']].map(([k,l])=>({k,l,t:'color'}))],
+  ['Type', [{k:'serif',l:'Serif',t:'font',o:['Newsreader','Instrument Serif','Fraunces','Playfair Display','DM Serif Display']},{k:'sans',l:'Sans',t:'font',o:['DM Sans','Inter','Manrope','Space Grotesk']},{k:'mono',l:'Mono',t:'font',o:['JetBrains Mono','IBM Plex Mono','Space Mono']},
+    {k:'keywordSize',l:'Keyword size',min:80,max:200,step:1,u:'px'},{k:'lineSize',l:'Caption line size',min:24,max:64,step:1,u:'px'},{k:'headSize',l:'Headline size',min:56,max:130,step:1,u:'px'},{k:'radius',l:'Card corners',min:0,max:40,step:1,u:'px'},{k:'stroke',l:'Line width',min:1,max:8,step:.5,u:'px'}]],
+  ['Motion', [{k:'speed',l:'Overall speed',min:.25,max:2,step:.05,u:'×'},{k:'typeSpeed',l:'Typing speed',min:.4,max:3,step:.05,u:'×'},{k:'typeMax',l:'Longest typing time',min:200,max:3000,step:50,u:'ms'},{k:'wordGap',l:'Gap between words',min:0,max:400,step:5,u:'ms'},{k:'overshoot',l:'Pop overshoot',min:0,max:30,step:1,u:'px'},{k:'rise',l:'Card rise',min:0,max:80,step:1,u:'px'},{k:'fadeDur',l:'Card fade',min:80,max:900,step:10,u:'ms'},{k:'drift',l:'Card drift while holding',min:0,max:8,step:.5,u:'%'}]],
+  ['Camera, look and sound', [{k:'pushIn',l:'Slow push-in',min:1,max:1.25,step:.005,u:'×'},{k:'pushDur',l:'Push-in length',min:2,max:20,step:.5,u:'s'},{k:'punchIn',l:'Punch-in',min:1,max:2,step:.05,u:'×'},{k:'vignette',l:'Vignette',min:0,max:1,step:.01},{k:'grain',l:'Grain',min:0,max:.4,step:.01},{k:'sound',l:'Sound cue volume',min:0,max:1,step:.05}]]
+];
+const dials=document.getElementById('dials');
+const inputs={};
+DIALS.forEach(([g,list],gi)=>{
+  const d=document.createElement('details'); if(gi<2)d.open=true;
+  d.innerHTML=`<summary>${g}</summary>`;
+  list.forEach(x=>{
+    const lab=document.createElement('label'); lab.className='tok';
+    if(x.t==='color'){lab.innerHTML=`<span>${x.l}</span><input type="color">`}
+    else if(x.t==='font'){lab.innerHTML=`<span>${x.l}</span><select>${x.o.map(f=>`<option>${f}</option>`).join('')}</select>`}
+    else{lab.innerHTML=`<span>${x.l}</span><output></output><input type="range" min="${x.min}" max="${x.max}" step="${x.step}">`}
+    const inp=lab.querySelector('input,select'), out=lab.querySelector('output');
+    const sync=()=>{inp.value=T[x.k]; if(out)out.textContent=(+T[x.k]).toString()+(x.u||'')};
+    sync(); inputs[x.k]=sync;
+    inp.addEventListener('input',()=>{T[x.k]=x.t==='color'||x.t==='font'?inp.value:+inp.value; if(out)out.textContent=inp.value+(x.u||''); changed()});
+    d.appendChild(lab);
+  });
+  dials.appendChild(d);
+});
+
+const GROUPS=[['footage','On your footage','Captions and pills that sit beside you while you talk.'],['card','Full-screen cards','Paper pages that take over the frame for a moment.'],['frame','Screens, camera and frames','How demos, recordings and the camera itself are framed.']];
+const host=document.getElementById('groups');
+const cards=[];
+let RATE=1;
+GROUPS.forEach(([g,title,desc])=>{
+  const list=WP.reg.filter(c=>c.group===g); if(!list.length)return;
+  const sec=document.createElement('section'); sec.innerHTML=`<h2>${title}</h2><p>${desc}</p>`;
+  const grid=document.createElement('div'); grid.className='grid'; sec.appendChild(grid);
+  list.forEach(c=>{
+    const card=document.createElement('article'); card.className='cmp'; card.id='c-'+c.id;
+    card.innerHTML=`<div class="frame"><div class="wp-stage"></div></div><div class="cmp-b"><h3>${c.name} <span class="id">${c.id}</span></h3><p>${c.use}</p><div class="fields"></div><div class="row"><button data-a="play">Replay</button><button class="q" data-a="beat">Copy beat</button><a class="btn q" data-a="full" target="_blank" rel="noopener">Full size</a></div></div>`;
+    const stage=card.querySelector('.wp-stage'), fields=card.querySelector('.fields');
+    const saved=JSON.parse(WP.store.get('f:'+c.id)||'{}');
+    c.fields.forEach(f=>{
+      const lab=document.createElement('label'); lab.textContent=f.label;
+      const inp=document.createElement(f.multi?'textarea':f.options?'select':'input');
+      if(f.options)inp.innerHTML=f.options.map(o=>`<option>${o}</option>`).join(''); else if(!f.multi)inp.type='text';
+      if(f.multi)inp.rows=Math.min(6,String(f.def).split('\n').length+1);
+      inp.value=saved[f.k]??f.def; inp.dataset.k=f.k; lab.appendChild(inp); fields.appendChild(lab);
+      let t; inp.addEventListener('input',()=>{clearTimeout(t);t=setTimeout(()=>{save(item);play(item)},350)});
+    });
+    const item={c,card,stage,fields,dirty:true,visible:false};
+    cards.push(item);
+    card.querySelector('[data-a=play]').onclick=()=>play(item,true);
+    card.querySelector('[data-a=beat]').onclick=()=>showText('Beat for '+c.name,JSON.stringify(beat(item),null,2));
+    card.querySelector('[data-a=full]').onmouseenter=card.querySelector('[data-a=full]').onfocus=e=>{e.currentTarget.href='render.html#'+encodeURIComponent(JSON.stringify(beat(item)))};
+    grid.appendChild(card);
+  });
+  host.appendChild(sec);
+});
+function beat(it){const b={type:it.c.id};it.fields.querySelectorAll('[data-k]').forEach(i=>b[i.dataset.k]=i.value);return b}
+function save(it){const b=beat(it);delete b.type;WP.store.set('f:'+it.c.id,JSON.stringify(b))}
+let ready=WP.fontsReady();
+function play(it,user){ready.then(()=>{WP.render(it.stage,beat(it),{rate:RATE,sound:user&&document.getElementById('snd').checked});it.dirty=false})}
+const fit=new ResizeObserver(es=>es.forEach(e=>e.target.style.setProperty('--s',e.contentRect.width/1920)));
+const io=new IntersectionObserver(es=>es.forEach(e=>{const it=cards.find(x=>x.card===e.target);it.visible=e.isIntersecting;if(e.isIntersecting&&it.dirty)play(it)}),{threshold:.35});
+cards.forEach(it=>{fit.observe(it.card.querySelector('.frame'));io.observe(it.card)});
+
+let tm;
+function changed(){WP.applyTokens();WP.save();ready=WP.fontsReady();clearTimeout(tm);tm=setTimeout(()=>cards.forEach(it=>{it.dirty=true;if(it.visible)play(it)}),200)}
+document.getElementById('reset').onclick=()=>{WP.reset();Object.values(inputs).forEach(f=>f());changed()};
+document.getElementById('slow').onchange=e=>{RATE=e.target.checked?.25:1;cards.forEach(it=>{it.dirty=true;if(it.visible)play(it)})};
+document.getElementById('foot').onchange=e=>{const f=e.target.files[0];if(!f)return;WP.setFootage({url:URL.createObjectURL(f),kind:f.type.startsWith('video')?'video':'image'});cards.forEach(it=>{it.dirty=true;if(it.visible)play(it)})};
+const dlg=document.getElementById('dlg'),dx=document.getElementById('dlg-x');
+function showText(title,text){document.getElementById('dlg-t').textContent=title;dx.value=text;dlg.showModal();dx.select()}
+document.getElementById('export').onclick=()=>showText('Your style','window.WP_TOKENS = '+JSON.stringify(T,null,2)+';');
+document.getElementById('dlg-c').onclick=()=>{dx.select();(navigator.clipboard?navigator.clipboard.writeText(dx.value):Promise.reject()).catch(()=>document.execCommand('copy'))};
+document.getElementById('dlg-close').onclick=()=>dlg.close();
+}
+</script>
+</body>
+</html>
