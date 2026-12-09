@@ -38,7 +38,7 @@ window.WP_TOKENS = {
   dust: 0.5,              // drifting dust in the backdrop (0 = off)
   dof: 12,                // px of blur for a layer 500 depth units out of focus (depth of field)
   blur: 1,                // multiplier on every blur in the kit (0 = nothing is ever blurred)
-  camDur: 900,            // ms for a camera move between two stops
+  camDur: 750,            // ms for a camera move between two stops
   // camera and look (footage only)
   pushIn: 1,              // slow push-in scale over pushDur (1 = off; the reference holds every shot still)
   pushDur: 8,             // seconds

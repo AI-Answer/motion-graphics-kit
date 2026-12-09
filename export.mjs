@@ -12,18 +12,32 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-const [beatArg, out = 'graphic.mov', fpsArg = '30'] = process.argv.slice(2);
+const [beatArg, out = 'graphic.mov', fpsArg] = process.argv.slice(2);
 if (!beatArg) { console.log("usage: node export.mjs '<beat JSON>' out.mov [fps]"); process.exit(1) }
 const beat = JSON.parse(fs.existsSync(beatArg) ? fs.readFileSync(beatArg, 'utf8') : beatArg);
-const fps = +fpsArg, root = path.dirname(new URL(import.meta.url).pathname);
+const root = path.dirname(new URL(import.meta.url).pathname);
+const localPath = v => { const f = v.startsWith('file://') ? decodeURIComponent(new URL(v).pathname) : v.replace(/^~(?=\/)/, os.homedir()); return path.isAbsolute(f) && fs.existsSync(f) && fs.statSync(f).isFile() ? f : null };
+// frame rate: the one you give, else your footage's own (so no frame repeats or drops in the edit), else 30
+const footFps = (() => {
+  const f = typeof beat.footage === 'string' && localPath(beat.footage);
+  if (!f || !/\.(mp4|mov|m4v|webm)$/i.test(f)) return null;
+  const r = spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=r_frame_rate', '-of', 'csv=p=0', f], { encoding: 'utf8' });
+  return r.status ? null : r.stdout.trim() || null;
+})();
+const rate = fpsArg || footFps || '30';                     // ffmpeg rate, may be a fraction like 24000/1001
+const num = r => r.includes('/') ? r.split('/')[0] / r.split('/')[1] : +r, fps = num(rate);
+if (fpsArg && footFps && Math.abs(fps - num(footFps)) > .01) console.log(`note: your footage is ${footFps} fps; exporting at ${rate} repeats or drops frames`);
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.svg': 'image/svg+xml', '.mp4': 'video/mp4', '.m4v': 'video/mp4', '.mov': 'video/quicktime', '.webm': 'video/webm' };
 // local files named in the beat are served as /_m/<n><ext>
+// a whole field, or one part of a "a | b | c" line (for example a logo in the compare rows)
 const MEDIA = [];
+const serve = f => { MEDIA.push(f); return `/_m/${MEDIA.length - 1}${path.extname(f).toLowerCase()}` };
 for (const [k, v] of Object.entries(beat)) {
   if (typeof v !== 'string') continue;
-  const f = v.startsWith('file://') ? decodeURIComponent(new URL(v).pathname) : v.replace(/^~(?=\/)/, os.homedir());
-  if (path.isAbsolute(f) && fs.existsSync(f) && fs.statSync(f).isFile()) { MEDIA.push(f); beat[k] = `/_m/${MEDIA.length - 1}${path.extname(f).toLowerCase()}` }
+  const f = localPath(v.trim());
+  if (f) { beat[k] = serve(f); continue }
+  if (v.includes('|')) beat[k] = v.split('\n').map(l => l.split('|').map(p => { const g = p.trim() && localPath(p.trim()); return g ? ` ${serve(g)} ` : p }).join('|')).join('\n');
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -78,10 +92,10 @@ try {
     fs.writeFileSync(`${tmp}/f/${String(f).padStart(5, '0')}.png`, Buffer.from(shot.data, 'base64'));
   }
   const enc = clear ? ['-c:v', 'prores_ks', '-profile:v', '4444', '-pix_fmt', 'yuva444p10le'] : ['-c:v', 'prores_ks', '-profile:v', '3', '-pix_fmt', 'yuv422p10le'];
-  const r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-framerate', String(fps), '-i', `${tmp}/f/%05d.png`, ...enc, out], { stdio: 'inherit' });
+  const r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-framerate', rate, '-i', `${tmp}/f/%05d.png`, ...enc, out], { stdio: 'inherit' });
   if (r.status) throw new Error('ffmpeg failed');
   fs.writeFileSync(out.replace(/\.[^.]+$/, '') + '.cues.json', JSON.stringify(cues, null, 1));
-  console.log(`${out}: ${n} frames at ${fps} fps, ${clear ? 'transparent' : 'opaque'}; ${cues.length} sound cues`);
+  console.log(`${out}: ${n} frames at ${rate} fps, ${clear ? 'transparent' : 'opaque'}; ${cues.length} sound cues`);
 } finally {
   try { ws && ws.close() } catch (e) {}
   const gone = new Promise(r => chrome.once('exit', r)); chrome.kill(); await Promise.race([gone, sleep(3000)]);

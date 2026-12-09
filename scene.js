@@ -11,7 +11,7 @@
 (function () {
   const H = WP.H, T = WP.T, { A, el, rng } = H;
   const F = 1000; // focal length in depth units
-  const CAM_E = 'cubic-bezier(.8,0,.2,1)'; // camera moves: slow out, fast through, slow in
+  const CAM_E = 'cubic-bezier(.6,0,.15,1)'; // camera moves: leaves quickly, long soft landing (no dead start)
   const blurK = () => (T.blur ?? 1);
 
   /* ---------- world: the backdrop every scene lives in ---------- */
@@ -199,11 +199,11 @@
       tile(head, { x: 48, y: 48, size: 96, img: r.img, name: r.name });
       el('span', 'wp-bar-name', head, r.name);
       const track = el('div', 'wp-bar-t', row), fill = el('div', 'wp-bar-f', track);
-      const t = at + i * 180;
+      const t = at + i * 110;
       H.fadeUp(row, t, 24);
-      A(fill, [{ width: '0%' }, { width: (100 * (+r.value || 0) / max).toFixed(1) + '%' }], 900, t + 150, WP.E);
-      if (r.label) { const lb = el('span', 'wp-bar-v', fill, r.label); A(lb, [{ opacity: 0 }, { opacity: 1 }], 200, t + 800, 'ease-out') }
-      end = t + 1050;
+      A(fill, [{ width: '0%' }, { width: (100 * (+r.value || 0) / max).toFixed(1) + '%' }], 600, t + 100, WP.E);
+      if (r.label) { const lb = el('span', 'wp-bar-v', fill, r.label); A(lb, [{ opacity: 0 }, { opacity: 1 }], 160, t + 500, 'ease-out') }
+      end = t + 700;
     });
     return end;
   };
@@ -218,8 +218,14 @@
   };
   // fly an element in from depth (scale + blur + fade), the default entrance for scene pieces
   const flyIn = (e, at, o = {}) => {
-    const b = (o.blur ?? 14) * blurK();
-    return A(e, [{ opacity: 0, transform: `translate(${o.dx || 0}px,${o.dy ?? 40}px) scale(${o.from ?? .6})`, filter: `blur(${b}px)` }, { opacity: 1, transform: 'none', filter: 'blur(0px)' }], o.dur || 650, at, WP.E);
+    const b = (o.blur ?? 8) * blurK();
+    return A(e, [{ opacity: 0, transform: `translate(${o.dx || 0}px,${o.dy ?? 30}px) scale(${o.from ?? .85})`, filter: `blur(${b}px)` }, { opacity: 1, transform: 'none', filter: 'blur(0px)' }], o.dur || 340, at, WP.E);
+  };
+  // words appear one by one: each fades up a few px out of a light blur. Returns the end time.
+  const wordsIn = (e, text, at, gap = 90) => {
+    const ws = H.words(e, String(text)), b = 6 * blurK();
+    ws.forEach((w, i) => { w.style.display = 'inline-block'; A(w, [{ opacity: 0, transform: 'translateY(10px)', filter: `blur(${b}px)` }, { opacity: 1, transform: 'none', filter: 'blur(0px)' }], 220, at + i * gap, WP.E) });
+    return at + Math.max(0, ws.length - 1) * gap + 220;
   };
   // slow idle float so pieces never freeze
   const float = (e, at, amp = 10, dur = 4000) => A(e, [{ translate: '0 0' }, { translate: `0 ${-amp}px` }, { translate: '0 0' }], dur, at, 'ease-in-out', 'none').effect.updateTiming({ iterations: Infinity });
@@ -227,7 +233,7 @@
   // parse "a | b | c" lines into arrays
   const rows = (text, n) => String(text || '').split('\n').map(s => s.trim()).filter(Boolean).map(l => { const p = l.split('|').map(s => s.trim()); while (p.length < n) p.push(''); return p });
 
-  Object.assign(H, { world, scene, plate, veil, toCard, push, tile, cutout, win, bars, ring, flyIn, float, rows, CAM_E });
+  Object.assign(H, { world, scene, plate, veil, toCard, push, tile, cutout, win, bars, ring, flyIn, wordsIn, float, rows, CAM_E });
 
   const css = document.createElement('style');
   css.textContent = `

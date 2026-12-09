@@ -40,36 +40,37 @@ WP.add({
     const W = S.layer(1500, '', { maxBlur: 2 }), P = S.layer(0), G = S.layer(-150), B = S.layer(-60), C = S.layer(0);
     h.world(W, { dur: 9000 });
     const p = h.plate(P, C);
-    h.veil(p, { region: right ? 'right' : 'left', edge: +d.edge || 45, blur: 26, darken: .45, at: 120, dur: 700 });
+    h.veil(p, { region: right ? 'right' : 'left', edge: +d.edge || 45, blur: 26, darken: .45, at: 60, dur: 380 });
     h.sfx('whoosh', 120);
     S.start({ focus: -60 }).move(0, { z: 60 }, 1600, WP.E);
     // logo tile flies in from depth, then the name rises, the line types, the badge lands
     const t = h.tile(G, { x: cx, y: 330, size: Math.min(230, span * .4), img: d.logo, name: d.name });
-    h.flyIn(t, 300, { from: .4, dy: 60 }); h.float(t, 1000, 8, 4200); h.sfx('pop', 380);
+    h.flyIn(t, 160); h.float(t, 500, 8, 4200); h.sfx('pop', 160);
     const nm = h.el('div', 'wp-kw nm', G); Object.assign(nm.style, { left: (cx - maxW / 2) + 'px', width: maxW + 'px' });
-    const landed = h.mrise(nm, d.name, 620, undefined, 420); SCN.fit(nm, maxW); h.base(nm, 640);
+    const landed = h.mrise(nm, d.name, 300, undefined, 320); SCN.fit(nm, maxW); h.base(nm, 640);
     const ln = h.el('div', 'wp-line ln', G); Object.assign(ln.style, { left: (cx - maxW / 2) + 'px', width: maxW + 'px' });
-    let end = h.type(ln, d.line, landed - 100, 30); h.base(ln, 712);
+    let end = h.wordsIn(ln, d.line, landed - 120); h.base(ln, 712);
     if (String(d.badge).trim()) {
       const bd = h.el('div', 'bd', G);
       if (d.badgeLogo) h.tile(bd, { x: 0, y: 0, size: 44, img: d.badgeLogo, name: d.badge });
       bd.appendChild(document.createTextNode(String(d.badge).trim()));
       bd.style.top = '770px'; bd.style.left = '0px';
       bd.style.left = (cx - bd.offsetWidth / 2) + 'px';
-      h.fadeUp(bd, end - 100, 18); h.sfx('pop', end - 100); end += 300;
+      h.fadeUp(bd, end - 120, 18); h.sfx('pop', end - 120); end += 150;
     }
-    if (!compare) return S.run(end + 2200);
+    if (!compare) return S.run(end + 1400);
     // the camera travels to the bars, one frame to the side; the plate slides out, the world shows
-    const off = right ? 2300 : -2300, at = end + 1300;
+    const off = right ? 2300 : -2300, at = end + 600;
     S.move(at, Object.assign(S.aim(-60, off), { focus: -60 }));
     h.sfx('whoosh', at);
     const rs = h.el('div', 'wp-kw rs', B); rs.style.left = (960 + off - 750) + 'px';
     const bEnd = h.bars(B, rows, { x: 960 + off - 780, y: 470, w: 1560, at: at + T_ARRIVE() });
     h.sfx('pop', at + T_ARRIVE());
-    const rEnd = h.mrise(rs, d.result, bEnd - 200, undefined, 420); SCN.fit(rs, 1500); h.base(rs, 380);
-    h.sfx('thud', bEnd - 200);
-    return S.run(rEnd + 2200);
-    function T_ARRIVE() { return Math.round(h.T.camDur * .7) }
+    const rEnd = h.mrise(rs, d.result, bEnd - 250, undefined, 320); SCN.fit(rs, 1500); h.base(rs, 380);
+    h.sfx('thud', bEnd - 250);
+    return S.run(rEnd + 1400);
+    // the bars start building while the camera is still landing, so the frame is never empty
+    function T_ARRIVE() { return Math.round(h.T.camDur * .4) }
   }
 });
 
@@ -123,9 +124,9 @@ WP.add({
     const e1 = h.mrise(nm, items[act - 1] ? items[act - 1][0] : '', land, undefined, 420); SCN.fit(nm, 980); h.base(nm, 560);
     h.sfx('pop', land);
     const ln = h.el('div', 'wp-line ln', I);
-    const e2 = h.type(ln, d.line, e1 - 100, 30); h.base(ln, 632);
+    const e2 = h.wordsIn(ln, d.line, e1 - 120); h.base(ln, 632);
     S.start({ focus: 0 });
-    return S.run(e2 + 2200);
+    return S.run(e2 + 1400);
   }
 });
 
@@ -152,21 +153,21 @@ WP.add({
     if (String(d.img).trim()) { back = { wrap: h.el('div', 'wp-plate', P), parts: [] }; const im = h.el('img', 'bgimg', back.wrap); im.src = d.img; im.alt = ''; back.veils = h.el('div', 'wp-veils', back.wrap); back.parts = [back.wrap] }
     else back = h.plate(P, card ? null : C);
     const reg = card && !String(d.img).trim() ? 'full' : d.region;
-    h.veil(back, { region: reg, blur: +d.amount || 28, darken: +d.darken || 0, at: 100, dur: 600 });
+    h.veil(back, { region: reg, blur: +d.amount || 28, darken: +d.darken || 0, at: 60, dur: 380 });
     h.sfx('whoosh', 100);
     // you, sharp, in a framed card (a second copy of your footage that is not blurred)
-    if (card) { const you = h.plate(Y, null); h.toCard(you, { x: 1500, y: 640, w: 330, h: 380, at: String(d.img).trim() ? 0 : 150, dur: String(d.img).trim() ? 1 : 650, fx: .5 }) }
+    if (card) { const you = h.plate(Y, null); h.toCard(you, { x: 1500, y: 640, w: 330, h: 380, at: String(d.img).trim() ? 0 : 100, dur: String(d.img).trim() ? 1 : 450, fx: .5 }) }
     const pos = { full: [960, 540], left: [480, 540], right: [1440, 540], top: [960, 300], bottom: [960, 800] }[reg] || [960, 540];
     const tx = h.el('div', 'tx', X); SCN.marked(tx, d.text);
     tx.style.left = Math.min(1920 - 1140, Math.max(40, pos[0] - 550 - (card && reg === 'full' ? 150 : 0))) + 'px';
     tx.style.top = (pos[1] - tx.offsetHeight / 2) + 'px';
     const words = [...tx.querySelectorAll('span')];
     // words rise in one after another
-    let t = 450;
-    words.forEach(s => { const parts = s.textContent.split(/(\s+)/); s.textContent = ''; parts.forEach(w => { if (!w.trim()) { s.appendChild(document.createTextNode(w)); return } const x = h.el('span', 'w', s, w); h.A(x, [{ opacity: 0, transform: 'translateY(22px)', filter: `blur(${6 * (h.T.blur ?? 1)}px)` }, { opacity: 1, transform: 'none', filter: 'blur(0px)' }], 380, t); t += 55 }) });
-    h.sfx('pop', 450);
+    let t = 300;
+    words.forEach(s => { const parts = s.textContent.split(/(\s+)/); s.textContent = ''; parts.forEach(w => { if (!w.trim()) { s.appendChild(document.createTextNode(w)); return } const x = h.el('span', 'w', s, w); h.A(x, [{ opacity: 0, transform: 'translateY(22px)', filter: `blur(${6 * (h.T.blur ?? 1)}px)` }, { opacity: 1, transform: 'none', filter: 'blur(0px)' }], 300, t); t += 70 }) });
+    h.sfx('pop', 300);
     S.start({ focus: -40 }).move(0, { z: 40 }, 2400, WP.E);
-    return S.run(t + 2400);
+    return S.run(t + 1400);
   }
 });
 
@@ -187,21 +188,21 @@ WP.add({
     const W = S.layer(1200, '', { maxBlur: 2 }), P = S.layer(0), K = S.layer(-50);
     h.world(W, { dur: 10000 });
     const p = h.plate(P, null);
-    h.toCard(p, { x: 110, y: 150, w: 600, h: 780, at: 150, dur: 750, fx: .5 });
-    h.sfx('whoosh', 150);
+    h.toCard(p, { x: 110, y: 150, w: 600, h: 780, at: 80, dur: 500, fx: .5 });
+    h.sfx('whoosh', 80);
     const tb = h.el('div', 'tb', K); SCN.marked(tb, d.title);
-    h.A(tb, [{ opacity: 0, transform: 'translateX(60px)' }, { opacity: 1, transform: 'none' }], 500, 650, WP.E); h.sfx('pop', 650);
-    let y = 280, t = 1200;
+    h.A(tb, [{ opacity: 0, transform: 'translateX(60px)' }, { opacity: 1, transform: 'none' }], 340, 380, WP.E); h.sfx('pop', 380);
+    let y = 280, t = 650;
     h.rows(d.cards, 2).filter(r => r[0] || r[1]).slice(0, 3).forEach(([tag, text]) => {
       const cd = h.el('div', 'cd', K); cd.style.top = y + 'px';
       h.el('span', 'tg', cd, tag); const pp = h.el('p', '', cd);
       y += cd.offsetHeight + 24;
-      h.A(cd, [{ opacity: 0, transform: 'translateY(40px)' }, { opacity: 1, transform: 'none' }], 550, t, WP.E);
+      h.A(cd, [{ opacity: 0, transform: 'translateY(40px)' }, { opacity: 1, transform: 'none' }], 340, t, WP.E);
       h.sfx('pop', t);
-      t = h.type(pp, text, t + 200, 40) + 900;
+      t = h.wordsIn(pp, text, t + 150) + 450;
     });
-    S.start({ focus: 0 }).move(0, { z: 70 }, t + 1500, 'linear');
-    return S.run(t + 1500);
+    S.start({ focus: 0 }).move(0, { z: 70 }, t + 1200, 'linear');
+    return S.run(t + 1200);
   }
 });
 
@@ -220,7 +221,7 @@ WP.add({
     const p = h.plate(P, C);
     const items = h.rows(d.items, 5).filter(r => r[0]);
     const per = { left: 0, right: 0 };
-    let t = 250;
+    let t = 150;
     items.forEach(([name, img, kind, side, depth]) => {
       const sd = /right/i.test(side) ? 'right' : 'left', k = per[sd]++;
       const behind = /behind/i.test(depth) && p.has, L = behind ? Bk : Fr;
@@ -229,12 +230,12 @@ WP.add({
       if (/cutout/i.test(kind) && img) { e = h.cutout(L, { img, name, x: x - 200, y: y - 140, h: 620 }) }
       else {
         e = h.tile(L, { x, y, size: 210, img, name });
-        if (d.labels === 'yes') { const lb = h.el('div', 'lb', L, name); lb.style.left = (x - 150) + 'px'; lb.style.top = (y + 130) + 'px'; h.fadeUp(lb, t + 250, 14) }
+        if (d.labels === 'yes') { const lb = h.el('div', 'lb', L, name); lb.style.left = (x - 150) + 'px'; lb.style.top = (y + 130) + 'px'; h.fadeUp(lb, t + 150, 14) }
       }
-      h.flyIn(e, t, { from: .5, dx: sd === 'left' ? -80 : 80, dy: 30 }); h.float(e, t + 700, 10, 3600 + k * 500);
-      h.sfx('pop', t); t += 450;
+      h.flyIn(e, t, { dx: sd === 'left' ? -90 : 90, dy: 0 }); h.float(e, t + 400, 10, 3600 + k * 500);
+      h.sfx('pop', t); t += 260;
     });
-    const end = t + 2000;
+    const end = t + 1600;
     S.start({ focus: 0 });
     if (d.punch === 'yes') { S.move(end - 900, { z: 160 }, 260, 'cubic-bezier(.2,0,0,1)'); h.sfx('thud', end - 900) }
     return S.run(end);

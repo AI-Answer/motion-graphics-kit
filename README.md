@@ -27,7 +27,7 @@ A motion-graphics and editing style for talking-head YouTube videos. It was rebu
 ## Export a graphic for your edit
 
 1. Write the beat with your own words, for example `{"type":"keyword","k":"<your keyword>","s":"<the rest of your sentence>"}`. Copy it from the board with "Copy beat".
-2. Run this command in this folder. It needs Google Chrome and ffmpeg.
+2. Run this command in this folder. It needs Google Chrome and ffmpeg. The last number is the frame rate. Leave it out to use your footage's frame rate (or 30 when there is no footage).
    ```bash
    node export.mjs beat.json keyword.mov 30
    ```
@@ -76,7 +76,7 @@ Scenes are the visual layer of the kit: a world, a camera that moves through it,
 - A scene is a stack of layers. `S.layer(z)` makes a full-stage layer at depth z. 0 is your footage. Negative z is nearer the camera, positive z is further away.
 - Lay out each layer in stage pixels as it looks at rest. The camera then moves: x and y pan, z moves forward, `focus` picks the depth that is sharp.
 - Near layers move more than far ones (parallax). Layers away from the focus blur: `dof` px per 500 depth units past a ±150 sharp zone, times `blur`. `maxBlur` caps one layer, for example the world, so dust stays visible.
-- Camera moves use `cubic-bezier(.8,0,.2,1)`: slow out, fast through, slow in. A sideways move longer than 300 px gets motion blur in the middle. After the last move the camera keeps creeping forward, so the frame never freezes.
+- Camera moves use `cubic-bezier(.6,0,.15,1)`: the camera leaves at once and lands softly. A symmetric slow start reads as a dead pause. A sideways move longer than 300 px gets motion blur in the middle. After the last move the camera keeps creeping forward, so the frame never freezes.
 
 ```js
 const S = h.scene(g);
@@ -108,12 +108,33 @@ return S.run(end);
 | `float(el, at, amp, dur)` | A slow idle float, so pieces never freeze. |
 | `rows(text, n)` | Parses lines of `a \| b \| c` into arrays of n fields. |
 
+**Timing for scenes.** Measured frame by frame on Austin Marchese's videos at 25 fps, and on this kit's renders.
+- An entrance takes 6 to 9 frames (240–360 ms). A tile slides in from the side or rises a little. It does not zoom up from small.
+- Explanation text appears word by word (`h.wordsIn`, 90 ms per word), not letter by letter.
+- The whole first reveal (tile, name, line, badge) is in place within about 0.7 s.
+- Never leave the frame empty. When the camera travels to the next stop, that stop starts building at 40 % of the move.
+- Something always moves: the camera creeps, tiles float, the world drifts. A hold is never a freeze.
+- A scene ends 1.2–1.4 s after its last element lands. The editor trims the rest.
+- Export at your footage's frame rate. `export.mjs` reads it from the `footage` file when you give no fps. A 23.976 fps clip exported at 25 fps repeats a frame every second, and that reads as stutter.
+
 **Rules for scenes**
-- Assets come from the user: logos, screenshots, cutouts. Never generate them. With no logo, the tile shows the first letter.
+- Assets come from the user or from official sources: logos, screenshots, cutouts. Never generate or redraw them. With no logo, the tile shows the first letter. See "Get real assets" below.
 - One accent per scene, as in captions: the name, the winning bar, or the current item.
 - Graphics that sit behind you go on a layer behind the cutout (`front` of `plate` is in front of them). Without a cutout, put graphics beside you, not on you.
 - Keep text 40 px or more inside the frame. The camera creep scales the layers by a few %.
 - Scene tokens: `world`, `worldGlow`, `dust`, `dof`, `blur`, `camDur`.
+
+## Get real assets
+
+Logos, icons, photos and cutouts go in any image field as a local path or a URL. In compare rows and item lists, a path in the image column also works. Where to get them:
+
+| Need | Source | Notes |
+|---|---|---|
+| Brand logo | The `media-use` skill (from Samin12/skills): `npx hyperframes media-use resolve --type logo --entity <brand> --intent "<brand> logo" --project .` | Free. Tries svgl, then simple-icons, then the GitHub org avatar, then the site favicon. Official marks only, never redrawn. |
+| AI model logo (Kling, Hailuo, Runway, Sora, Qwen, Gemini, Claude…) | [lobehub/lobe-icons](https://github.com/lobehub/lobe-icons), `packages/static-svg/icons/<name>-color.svg` | About 1,000 AI brands. On 2026-12-09 it had no Higgsfield, Seedance or Veo. For those, use the company's press kit or site. |
+| Logo or app icon not in those | The company's press or brand page | Save the PNG or SVG next to the beat. |
+| Icon or stock photo | `media-use resolve --type icon` / `--type image` | Needs the HeyGen CLI signed in (free path). |
+| Cutout of you or a person | `npx hyperframes remove-background clip.mp4 -o you.webm` (or `photo.jpg -o person.png`) | Runs on your Mac (u2net). The first run downloads the tool and its model. CapCut, Premiere or DaVinci work too. |
 
 ## Structure of a graphic (for agents)
 
